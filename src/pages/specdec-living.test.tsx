@@ -79,6 +79,21 @@ describe("SpecDec novice-to-research reading contract", () => {
     expect(guide).toContain("普通解码：2");
   });
 
+  it("exposes the new problem-driven preview and keeps archived routes", () => {
+    const analysis = render("/topics/speculative-decoding?view=analysis");
+    for (const id of ["physical-budget","state-commit","history","distributed","critical-path"]) {
+      expect(analysis).toContain('id="sd-problem-'+id+'"');
+    }
+    expect(analysis).toContain("背景（痛点与场景）");
+    expect(analysis).toContain("现有工作局限");
+    expect(analysis).toContain("研究机会");
+    expect(analysis).toContain("github.com/vllm-project/vllm/pull/70191");
+    expect(analysis).toContain("/group-mods/diffspec?view=compare");
+    expect(analysis).toContain("view=paper");
+    expect(analysis).toContain("view=report");
+    expect(render("/topics/speculative-decoding")).toContain("view=analysis");
+  });
+
   it("preserves the historical eight-chapter reader", () => {
     const report = render("/topics/speculative-decoding?view=report&edition=2026-11-18");
     expect(report).toContain("本章综合判断");
