@@ -89,3 +89,15 @@
 .specdec-mech-sources { color:var(--ink-secondary); padding:.6rem .2rem; }
 .specdec-mech-sources>p { flex-basis:100%; }
 @media(max-width:680px){.specdec-mech-state,.specdec-mech-tree,.specdec-mech-directions,.specdec-mech-cost { grid-template-columns:1fr; }.specdec-mech-stage { grid-template-columns:1fr; gap:.2rem; }.specdec-mech-control { justify-content:flex-start; }}
+
+/* Intro and runtime: keep the interaction scoped to the SpecDec guide. */
+.specdec-guide-eyebrow { color:var(--brand-primary); font-size:.76rem!important; font-weight:700; letter-spacing:.035em; }
+.specdec-mech-round .specdec-guide-eyebrow { color:#c8edd8; }
+.specdec-mech-presets button[aria-pressed=true] { color:var(--brand-primary); border-color:var(--brand-primary); background:var(--brand-soft); font-weight:700; }
+.specdec-intuition { margin:.85rem 0 1.15rem; padding:1rem; border:1px solid var(--border-accent); background:var(--brand-soft); border-radius:var(--radius-md); min-width:0; }
+.specdec-intuition .specdec-mech-unit strong { font-size:.85rem; overflow-wrap:anywhere; }
+.specdec-runtime-flow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); list-style:none; gap:.8rem; padding:0; margin:1rem 0; }
+.specdec-runtime-flow li { border:1px solid var(--border-default); border-radius:var(--radius-md); padding:.9rem; min-width:0; }
+.specdec-runtime-flow a { font-size:.8rem; }
+.specdec-runtime-code { padding:.85rem; border:1px solid var(--border-default); border-radius:var(--radius-md); overflow-x:auto; font-size:.8rem; }
+@media (max-width:640px) { .specdec-runtime-flow { grid-template-columns:minmax(0,1fr); } .specdec-intuition .specdec-mech-chain { flex-direction:column; gap:.4rem; } .specdec-intuition .specdec-mech-unit + .specdec-mech-unit::before { display:none; } }
