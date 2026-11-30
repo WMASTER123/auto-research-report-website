@@ -831,14 +831,14 @@ export const specDecEvidence = {
   "paper:Speculative Decoding: Performance or Illusion?": {
     "kind": "paper",
     "title": "Speculative Decoding: Performance or Illusion?",
-    "href": "https://proceedings.mlsys.org/paper_files/paper/2026/hash/554e056fe2b6d9fd27ffcd3367ae1267-Abstract-Conference.html",
+    "href": "https://arxiv.org/abs/2601.11580v2",
     "summary": "审视推测加速评价。",
     "problem": "接受率、局部解码速度和服务吞吐的口径不同，使用不匹配的基线可能夸大实际优化。",
     "method": "从性能评测视角比较推测配置及其基线，关注任务组成、执行设置与真实性能收益的关系。",
-    "outcome": "价值是约束实验解释：应比较调优 AR 与调优推测、记录任务和负载，区分算法进度及服务性能。当前资产未提供足以复述的逐项定量实验设置，因此不列统一速度比。",
-    "locator": "综述 §§7–8：服务评价",
+    "outcome": "Llama3.1-8B、InstructCoder、batch1，n-gram 最佳固定 K=5 约 2.1× AR，已知接受长度的 oracle 约 2.75×；Oracle_Combine 理想组合最多再获 2.2×，但依赖完美方法与接受长度预测，且忽略恢复 EAGLE 草稿 KV 的代价，不是实测可部署增益。",
+    "locator": "arXiv v2 §§3–8，尤其 §8.1–8.2、Figs.10–12",
     "venue": "MLSys 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "原文关键章节核验",
     "authors": [
       "Xiaoxuan Liu",
       "Jiaxiang Yu",
@@ -1216,6 +1216,152 @@ export const specDecEvidence = {
     "checkedAt": "2026-11-30",
     "repository": "vllm-project/vllm",
     "number": 68677
+  },
+  "paper:ECHO": {
+    "kind": "paper",
+    "title": "ECHO",
+    "fullTitle": "ECHO: Elastic Speculative Decoding with Sparse Gating for High-Concurrency Scenarios",
+    "href": "https://proceedings.mlr.press/v306/hu26ar.html",
+    "venue": "ICML 2026",
+    "authors": [
+      "Xinyi Hu",
+      "Yuhao Shen",
+      "Zhang Baolin",
+      "Hengxin Zhang",
+      "Jun Dai",
+      "Shuang Ge",
+      "Chen Lei",
+      "Yue Li",
+      "Mingcheng Wan"
+    ],
+    "summary": "面向高并发的深宽预算调度。",
+    "problem": "静态树浪费验证容量，动态树的判断误差与 kernel 适配会抵消收益。",
+    "method": "在 SGLang 中将批内请求组织成统一 super-tree，借助 sparse confidence gating 在深度与宽度之间动态分配预算。",
+    "outcome": "作者报告含 Qwen3-235B 的评测最高 5.35× walltime 加速，相对强基线提升超过 20%；峰值不可视为任意负载的 goodput，需核查各实验配置。",
+    "locator": "PMLR 306, pp.45636–45656 · Abstract",
+    "readDepth": "原文摘要核验"
+  },
+  "paper:D-cut": {
+    "kind": "paper",
+    "title": "D-cut",
+    "fullTitle": "D-cut: Adaptive Verification Depth Pruning for Batched Speculative Decoding",
+    "href": "https://arxiv.org/abs/2607.14647",
+    "venue": "arXiv 2026",
+    "authors": [
+      "Tianyu Liu",
+      "Yuhao Shen",
+      "Rui Cen",
+      "Junhan Shi",
+      "Jiebin Zhang",
+      "Guangshuo Qin",
+      "Hong Liu",
+      "Song Liu",
+      "Guanghua Yu",
+      "Jianchen Zhu"
+    ],
+    "summary": "跨请求分配验证深度。",
+    "problem": "并行草稿能够廉价产生长候选，但高并发时接受率不同的请求争夺验证计算。",
+    "method": "按置信度联合裁剪批内候选深度，结合设备和并行方式相关的成本模型确定预算。",
+    "outcome": "作者报告高并发平均加速由 1.26× 至 1.65×，MoE 最高 3.0× AR；不能据此推断在 Ascend 或其他图形状下成立。",
+    "locator": "arXiv abstract",
+    "readDepth": "原文摘要核验"
+  },
+  "paper:D3Tree": {
+    "kind": "paper",
+    "title": "D3Tree",
+    "fullTitle": "D3Tree: Learning to Prune Block-Diffusion Draft Trees for Efficient Verification",
+    "href": "https://arxiv.org/abs/2611.11371",
+    "venue": "arXiv 2026",
+    "authors": [
+      "Hong Nie",
+      "Zhangchi Gao",
+      "Jun Yu",
+      "Bo Wang",
+      "Jianqing Sun",
+      "Shengping Liu"
+    ],
+    "summary": "学习树节点生存率与 tile 对齐的批预算。",
+    "problem": "块扩散的边缘概率排序不一定对应实际分支接受概率；低价值节点抢占其他请求的验证行。",
+    "method": "训练轻量条件生存率预测头，沿祖先链累乘并剪出祖先闭合子树；重载时按 target GEMM tile 分配全局节点预算。",
+    "outcome": "六个 VLM verifier、17 个任务，作者报告 70/72 负载配置最快；单请求 3.2–4.0× AR、64 并发 1.3–1.8× AR。属于特定训练头和模型范围，不能直接外推到通用文本 serving。",
+    "locator": "arXiv abstract · conditional survival / batch budget",
+    "readDepth": "原文摘要核验"
+  },
+  "paper:CAST": {
+    "kind": "paper",
+    "title": "CAST",
+    "fullTitle": "Inference-Cost-Aware Dynamic Tree Construction for Efficient Inference in Large Language Models",
+    "href": "https://proceedings.iclr.cc/paper_files/paper/2026/hash/7f9923be721e32592466d9a49c6364e1-Abstract-Conference.html",
+    "venue": "ICLR 2026",
+    "authors": [
+      "Yinrong Hong",
+      "Zhiquan Tan",
+      "Kai Hu"
+    ],
+    "summary": "硬件与批大小感知的候选树。",
+    "problem": "EAGLE 类动态树主要关注候选质量，跨设备和不同 batch 的执行成本可能不同。",
+    "method": "在动态树构造中加入 GPU 配置及 batch size 的成本信息，调整树结构。",
+    "outcome": "六任务、六模型中作者报告最高 5.2× 普通解码，通常较现有强方法提升 5–20%；需在目标部署重新测量成本和有效执行形状。",
+    "locator": "ICLR 2026 · Abstract",
+    "readDepth": "原文摘要核验"
+  },
+  "paper:MineDraft": {
+    "kind": "paper",
+    "title": "MineDraft",
+    "fullTitle": "MineDraft: A Framework for Batch Parallel Speculative Decoding",
+    "href": "https://proceedings.mlr.press/v306/tang26w.html",
+    "venue": "ICML 2026",
+    "authors": [
+      "Zhenwei Tang",
+      "Arun Verma",
+      "Zijian Zhou",
+      "Zhaoxuan Wu",
+      "Alok Prakash",
+      "Daniela Rus",
+      "Bryan Kian Hsiang Low"
+    ],
+    "summary": "跨请求批的草稿与验证流水。",
+    "problem": "同一请求的草稿与验证串行依赖使草稿耗时暴露在整轮关键路径。",
+    "method": "维护两个请求批，在一批验证期间为另一批草拟；以 vLLM plugin 接入。",
+    "outcome": "作者报告相较标准推测解码吞吐最高增加 75%、端到端时延最高下降 39%；须计入两批的等待、资源竞争、容量和 SLO，不等同单请求跨轮投机。",
+    "locator": "PMLR 306, pp.119206–119233 · Abstract",
+    "readDepth": "原文摘要核验"
+  },
+  "paper:SpecSearch": {
+    "kind": "paper",
+    "title": "SpecSearch",
+    "fullTitle": "SpecSearch: Towards Hardware-Aware Efficient Speculative Decoding",
+    "href": "https://arxiv.org/abs/2611.22296",
+    "venue": "arXiv 2026",
+    "authors": [
+      "Selin Yildirim",
+      "Ali Zeyrek",
+      "Deming Chen"
+    ],
+    "summary": "硬件与负载联合决定投机配置。",
+    "problem": "最优方法、K 和精度受设备、显存和 workload 共同约束。",
+    "method": "分析成本模型缩小配置空间，再用标定或跨 GPU 学习预测器选择配置。",
+    "outcome": "四种 GPU 上完整标定平均 2.01× AR、1.36× vLLM SD；无目标 GPU 标定的预测器相对 SD 1.30×，保留标定吞吐的 97.36%。RTX5090 DFlash 从低并发 3.50× AR 到高并发短输出 0.76×，不能外推 Ascend。",
+    "locator": "arXiv abstract · Fig.1",
+    "readDepth": "原文摘要核验"
+  },
+  "paper:EAGLE-Pangu": {
+    "kind": "paper",
+    "title": "EAGLE-Pangu",
+    "fullTitle": "EAGLE-Pangu: Accelerator-Safe Tree Speculative Decoding on Ascend NPUs",
+    "href": "https://arxiv.org/abs/2603.08088",
+    "venue": "arXiv 2026",
+    "authors": [
+      "Chang Han",
+      "Yijie Hu",
+      "Jingling Liu"
+    ],
+    "summary": "Ascend 候选树、缓存分支提交与安全索引。",
+    "problem": "迁移 EAGLE 树验证时，mask、缓存布局和索引语义不一定兼容 NPU 后端。",
+    "method": "显式 branch/commit cache manager、安全树 tensorization 与 fused teacher verification，保留 eager 参考路径。",
+    "outcome": "240 turns 的 MT-Bench/HumanEval-style prompts，fused 路径相对 teacher-only greedy 平均 1.27×，作者报告 p99 2.46×；整套实现结果不能拆成单算子收益，也未证明随机采样语义。",
+    "locator": "arXiv abstract · §§3–5",
+    "readDepth": "原文摘要核验"
   }
 } satisfies Record<string, SpecDecEvidence>;
 

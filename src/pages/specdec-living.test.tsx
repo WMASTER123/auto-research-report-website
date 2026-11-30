@@ -129,7 +129,9 @@ describe("SpecDec novice-to-research reading contract", () => {
     expect(findSpecDecEntry("distributed","paper:HybridSpec")?.problem.id).toBe("distributed");
     expect(findSpecDecEntry("invalid","paper:HybridSpec")?.card.title).toBe("HybridSpec");
     expect(findSpecDecEntry(null,"missing")).toBeUndefined();
-    expect(filterSpecDecProblems("pr","23324 MegaTree").flatMap(row=>row.evidence).every(card=>card.kind==="pr")).toBe(true);
+    const megaTree = filterSpecDecProblems("pr","23324 MegaTree").flatMap(row=>row.evidence);
+    expect(megaTree.some(card=>card.id==="vllm-ascend#23324")).toBe(true);
+    expect(megaTree.every(card=>card.kind==="pr")).toBe(true);
     expect(filterSpecDecProblems("paper","JetSpec").flatMap(row=>row.evidence).some(card=>card.id==="paper:JetSpec")).toBe(true);
     expect(filterSpecDecProblems("all","nonexistent-xyz987")).toHaveLength(0);
   });

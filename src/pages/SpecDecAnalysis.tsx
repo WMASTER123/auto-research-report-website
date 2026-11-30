@@ -132,6 +132,7 @@ export default function SpecDecAnalysis() {
   }
   function closeEntry() {
     const next = new URLSearchParams(params); next.delete("card");
+    if (active) next.set("problem", active.problem.id);
     setParams(next, { replace: true });
   }
   function jump(problem: SpecDecProblem) {

@@ -7,9 +7,12 @@ export const specDecProblems: SpecDecProblem[] = [
   {
     id:"physical-budget", title:"架构感知的验证成本与草稿—验证联合预算",
     background:"在线 Serving 中，同一批次往往包含代码、自然语言和工具调用等不同生成任务，其逐位置接受概率与历史长度均不相同。在固定 K 的推测解码中，低置信请求的后部候选可能被大量拒绝；高置信请求却可能因统一长度而无法进一步摊薄目标模型调用。并发升高后，验证行还会与正常输出位置争用计算资源。\n\n这种代价并不是候选数量的线性函数。Dense 模型的额外行可以共享权重读取，MoE 模型则可能激活此前未访问的专家；长上下文 Attention 的 KV 访问、Hybrid 模型的递推状态以及后端 Graph bucket 同样影响边际成本。逻辑 K 下降也未必令物理 query block 缩小，验证长度跨过内核阈值时甚至可能切换到另一种执行计划。",
-    limitations:"SpecDec++ 从候选置信度及停止策略出发减少低价值草稿；EVICT 结合候选预期收益与测得的 MoE 验证代价选择候选，HybridSpec 利用目标模型前段路由信息估计实例相关代价。长度曲线便宜但只能反映平均成本，早期路由探测能提供更具体的信息却需要额外执行。专家权重字节模型进一步解释了专家覆盖与权重复用，但唯一权重字节数不是实际 HBM 流量，也不能单独描述 grouped GEMM 或通信。\n\nvLLM 已提供按 batch size 配置 K 的 Dynamic SD，以及按逐请求 survival probability 和启动时实测成本分配全局预算的 Adaptive Verification。#63421 以单次 Triton kernel 降低预算选择本身的开销；#66612 则揭示即使调度已缩短 K，DFlash 草稿仍可能按最大宽度运行。#68129 修复 Step5 验证超过四个 query 时落入 prefill plan 的问题。Ascend #23808 将节点预算扩展至祖先闭合的 MegaTree，但变长节点预算还受图覆盖限制。\n\nForeSpark 把控制前移至并行草稿生成之前，以减少生成后不验证的候选；其与 DSpark 的比较说明联合控制有价值，但生成前的信息不如生成后丰富。对精确随机采样，基于已抽样 token 的筛选还可能改变有效 proposal law，不能直接沿用针对原始提议分布的拒绝采样证明。\n\nDeepInfer 的 MTP variable-length scheduler 已把启动画像与运行时 forward/sampler 残差估计结合；#68677 则说明即使 K 固定，长短历史混合仍可能需要不同 target graph。下一步应比较预测误差与执行路径切换的机会成本，而非重复学习长度表。",
+    limitations:"SpecDec++ 从候选置信度及停止策略出发减少低价值草稿；EVICT 结合候选预期收益与测得的 MoE 验证代价选择候选，HybridSpec 利用目标模型前段路由信息估计实例相关代价。长度曲线便宜但只能反映平均成本，早期路由探测能提供更具体的信息却需要额外执行。专家权重字节模型进一步解释了专家覆盖与权重复用，但唯一权重字节数不是实际 HBM 流量，也不能单独描述 grouped GEMM 或通信。\n\nvLLM 已提供按 batch size 配置 K 的 Dynamic SD，以及按逐请求 survival probability 和启动时实测成本分配全局预算的 Adaptive Verification。#63421 以单次 Triton kernel 降低预算选择本身的开销；#66612 则揭示即使调度已缩短 K，DFlash 草稿仍可能按最大宽度运行。#68129 修复 Step5 验证超过四个 query 时落入 prefill plan 的问题。Ascend #23808 将节点预算扩展至祖先闭合的 MegaTree，但变长节点预算还受图覆盖限制。\n\nForeSpark 把控制前移至并行草稿生成之前，以减少生成后不验证的候选；其与 DSpark 的比较说明联合控制有价值，但生成前的信息不如生成后丰富。对精确随机采样，基于已抽样 token 的筛选还可能改变有效 proposal law，不能直接沿用针对原始提议分布的拒绝采样证明。\n\nDeepInfer 的 MTP variable-length scheduler 已把启动画像与运行时 forward/sampler 残差估计结合；#68677 则说明即使 K 固定，长短历史混合仍可能需要不同 target graph。下一步应比较预测误差与执行路径切换的机会成本，而非重复学习长度表。\n\nD-cut 与 ECHO 已从线性深度及统一批树两种几何出发处理高并发预算；D3Tree 更进一步以学习的条件生存率和 GEMM tile 对齐预算。新策略需要分别对照跨请求排序、节点几何和物理 tile 对齐，不能把所有收益归因于新的置信估计器。",
     opportunity:"可以把候选预算建模为带执行约束的两阶段决策：草稿前根据历史反馈、上下文和后端成本曲线预分配资源；草稿后依据可合法使用的置信信息调整验证范围。成本模型应显式包含实际 query rows、专家覆盖、KV 访问以及 graph/kernel plan，而不是只拟合 K。重点是在收益临界点准确区分成本相近但执行路径不同的配置，并控制特征采集与决策自身的代价。\n\n对随机采样，进一步研究哪些观察量可以用于不改变原提议分布的预算调整；若根据实现的候选重新选择，就推导相应条件提议分布和接受修正规则。可用小词表枚举与统计分布测试先验证语义，再在同一候选轨迹和显存预算下，与最佳固定 K、Dynamic SD、Adaptive Verification、ForeSpark 类联合控制和计入转换成本的离线先知比较。主要指标是实际草稿/验证行、有效输出率、ITL 和 SLO goodput，而非单独追求接受长度。",
     evidence:[
+      evidence("paper:D-cut"),
+      evidence("paper:ECHO"),
+      evidence("paper:D3Tree"),
       evidence("paper:SpecDec++"),
       evidence("paper:Expert Bytes / Best Draft Length"),
       evidence("paper:DSpark"),
@@ -78,9 +81,10 @@ export const specDecProblems: SpecDecProblem[] = [
   {
     id:"critical-path", title:"草稿—验证—采样的关键路径与算子协同",
     background:"低并发交互式推理往往以降低每个输出 token 的等待时间为目标。并行草稿虽然减少模型前向次数，但顺序精化、LM Head、跨 rank 归约、拒绝采样、metadata 及 device/host 同步仍可能串行暴露。更高并发下，验证内核、状态访存和通信又可能替代草稿成为瓶颈。单阶段耗时只有处于执行依赖图的关键路径上，才直接影响整轮时延。\n\n不同草稿架构的计算形态也不同：小型 AR 草稿重复访问权重，EAGLE 利用目标特征仍有多轮预测，DFlash 将多个预测位置并行化，DSpark 在并行主干后保留 Markov 精化。对于后者，进一步加速主干未必能够消除顺序采样和概率缓存成本。",
-    limitations:"EAGLE-3、DFlash 与 DSpark 改变了草稿计算依赖；Weights That Stay 探索权重驻留与融合。工业实现已开始复用目标专用执行器并融合草稿阶段。vLLM #68701 在 Kimi K3.1 的专用 DSpark 路径中将草稿耗时由 751 降至 463 μs，但完整 step 仅由约 8.39 降至 8.12 ms，原草稿占比不足一成。这说明局部降幅很大时，整轮收益仍受 Target Verify 主导。\n\nAscend #20254 针对 910B 的拒绝采样 host dispatch 开销提议将多 kernel 纳入单次 ACL Graph；#22473 在所有草稿 attention groups 使用 FA3 的条件下跳过 CPU 长度回读，作者的 Step5 decode-only profile 中草稿至下一目标前向的间隔由约 2.265 ms 降至 0.057 ms。#23657 进一步针对 DSpark 的 reduced vocabulary，让 Markov 每步在紧凑词表中采样，最后映射至目标词表，代价是额外的紧凑缓存与支持条件。已有融合、异步及图优化逐步移动关键路径，因此不能仅以某个历史慢 kernel 为研究动机。\n\nNanoSpec 的动态紧凑词表将草稿输出投影变为信息选择与数据搬运问题；Saguaro 尝试在当前验证期间预测提交路径并提前草拟下一轮。后者改变跨轮依赖图，不等于在同设备上简单加 stream，需要计入错误预计算和缓存成本。",
+    limitations:"EAGLE-3、DFlash 与 DSpark 改变了草稿计算依赖；Weights That Stay 探索权重驻留与融合。工业实现已开始复用目标专用执行器并融合草稿阶段。vLLM #68701 在 Kimi K3.1 的专用 DSpark 路径中将草稿耗时由 751 降至 463 μs，但完整 step 仅由约 8.39 降至 8.12 ms，原草稿占比不足一成。这说明局部降幅很大时，整轮收益仍受 Target Verify 主导。\n\nAscend #20254 针对 910B 的拒绝采样 host dispatch 开销提议将多 kernel 纳入单次 ACL Graph；#22473 在所有草稿 attention groups 使用 FA3 的条件下跳过 CPU 长度回读，作者的 Step5 decode-only profile 中草稿至下一目标前向的间隔由约 2.265 ms 降至 0.057 ms。#23657 进一步针对 DSpark 的 reduced vocabulary，让 Markov 每步在紧凑词表中采样，最后映射至目标词表，代价是额外的紧凑缓存与支持条件。已有融合、异步及图优化逐步移动关键路径，因此不能仅以某个历史慢 kernel 为研究动机。\n\nNanoSpec 的动态紧凑词表将草稿输出投影变为信息选择与数据搬运问题；Saguaro 尝试在当前验证期间预测提交路径并提前草拟下一轮。后者改变跨轮依赖图，不等于在同设备上简单加 stream，需要计入错误预计算和缓存成本。\n\nMineDraft 将不同请求批的草稿和验证重叠，和 Saguaro 针对同请求未来提交路径的提前投机不同。应把跨批流水作为独立基线：若双批导致 target 利用率下降、额外 KV 常驻或排队时延上升，隐藏草稿不一定改善服务。",
     opportunity:"以整轮执行 DAG 为优化对象，而非逐个 kernel 独立追求最低时延。对不同 batch、K 和模型架构识别 draft、verify、sampler、metadata 与通信的暴露区间，先量化实际可消除的串行比例。对重复权重访问或 Markov 精化，可探索驻留与局部融合；对 sampler/metadata 可探索设备端数据流、跨阶段融合和减少中间材料化；对已经重叠的工作，应重点评估资源竞争而不是简单累加节省时间。\n\n采用固定候选与真实生成的双重实验：前者确保性能因果可归因，后者检查接受分布、随机采样与吞吐是否保持。对照最新专用执行器、已有 ACL/CUDA graph 和同步消除路径，并报告端到端 ITL、TPOT 及输出吞吐；依据关键路径占比估计优化上限，将主要来自状态恢复或执行形状的问题分别归入对应研究方向。",
     evidence:[
+      evidence("paper:MineDraft"),
       evidence("paper:EAGLE-3"),
       evidence("paper:DFlash"),
       evidence("vllm-ascend#22473"),
@@ -96,9 +100,10 @@ export const specDecProblems: SpecDecProblem[] = [
   {
     id:"profitability",title:"动态服务负载下的投机启停、资源回收与性能评测",
     background:"实际请求到达率、生成长度与内容分布并不稳定。交互服务可能在低并发时追求 ITL，在突发负载时转向吞吐和 SLO goodput；RL rollout 则从大批量逐渐进入少量长尾请求。投机配置在一个稳定 operating point 上有效，不意味着在整段服务轨迹上有效。\n\n即使将 K 设置为 0，推测框架仍可能保留草稿权重、KV、概率缓存和 graph workspace，或者继续执行状态维护与特殊采样路径。因而关闭候选、恢复普通解码执行、释放推测资源是三个不同层次的问题；固定 batch 测试难以揭示资源迁移、冷启动、重新捕获和重新填充缓存带来的转换成本。",
-    limitations:"BanditSpec 利用 bandit 选择推测配置，SmartSpec 从 goodput 优化服务，AdaServe 将验证预算与多 SLO 关联，TableTune 则直接测量 batch size × draft length 的成本表并在线纠偏。这些策略可以改善稳定或变化负载下的配置选择，但实际部署还取决于候选配置是否同时驻留、图捕获与可用 KV 容量是否发生变化。SPEED-Bench 与 Performance or Illusion? 进一步强调任务分布与基线设置对评价的影响。\n\nvLLM #65175 修复 XPress 的接受率估计器后，AV 在 c1/c8 仍约损失 8% 吞吐，而 c32 起超过关闭 AV 的配置，证明修复算法后仍有实际收益边界。#62784 已在没有请求需要候选时令 K=0，但仍维护草稿上下文状态；#67291 在 P/D 的 context-KV-only prefill 路径取消无用的草稿 metadata builder 与 workspace。Ascend #22485 按实际状态消费者释放 DSpark 不使用的 HC buffer。SGLang #50966 的作者实验中 steps=0 的 KDA ReplaySSM 路径仍比真正普通解码慢 7–16%，因而提议原地提交单 token。这些工作表明策略启停与真实资源生命周期必须共同考察。\n\nEfficientRollout 进一步面向持续更新的 RL policy，通过量化自草稿和长尾负载启停避免独立草稿漂移；其训练吞吐与在线服务 goodput 应分别评估。",
+    limitations:"BanditSpec 利用 bandit 选择推测配置，SmartSpec 从 goodput 优化服务，AdaServe 将验证预算与多 SLO 关联，TableTune 则直接测量 batch size × draft length 的成本表并在线纠偏。这些策略可以改善稳定或变化负载下的配置选择，但实际部署还取决于候选配置是否同时驻留、图捕获与可用 KV 容量是否发生变化。SPEED-Bench 与 Performance or Illusion? 进一步强调任务分布与基线设置对评价的影响。\n\nvLLM #65175 修复 XPress 的接受率估计器后，AV 在 c1/c8 仍约损失 8% 吞吐，而 c32 起超过关闭 AV 的配置，证明修复算法后仍有实际收益边界。#62784 已在没有请求需要候选时令 K=0，但仍维护草稿上下文状态；#67291 在 P/D 的 context-KV-only prefill 路径取消无用的草稿 metadata builder 与 workspace。Ascend #22485 按实际状态消费者释放 DSpark 不使用的 HC buffer。SGLang #50966 的作者实验中 steps=0 的 KDA ReplaySSM 路径仍比真正普通解码慢 7–16%，因而提议原地提交单 token。这些工作表明策略启停与真实资源生命周期必须共同考察。\n\nEfficientRollout 进一步面向持续更新的 RL policy，通过量化自草稿和长尾负载启停避免独立草稿漂移；其训练吞吐与在线服务 goodput 应分别评估。\n\nSpecSearch 已将方法、长度与精度联合选择纳入设备和 workload 搜索，因此新的启停机制需要超越静态配置画像，显式衡量切换和资源恢复成本。Performance or Illusion? 的组合 proposer oracle 假设完美选择，且未计草稿 KV 恢复，适合作为理想上界而非部署结果。",
     opportunity:"研究面向长时间负载轨迹的多层配置切换机制：先建立普通解码、固定 K、现有动态策略的实际 operating regions，再决定何时减少 K、切换至真正 AR 路径或释放非必要草稿资源。引入负载预测、切换滞回及资源恢复预算，避免频繁变化带来的重新捕获、加载和缓存失效；对于 P/D 部署，区分必须交接的草稿 KV 与仅 Decode 需要的权重、图及 workspace。\n\n评价不应只使用一个固定并发点。可使用阶跃、突发和长尾 RL rollout、多轮 Agent 到达轨迹，固定总 HBM、目标精度和 SLO，比较调优 AR、最优固定投机配置、已有在线策略及计入转换成本的离线分段选择。报告 p50/p95/p99 ITL、TTFT、输出吞吐、SLO goodput、可用 KV tokens、切换恢复时间和状态正确性。研究机会在于策略收益能否覆盖切换、资源准备和容量机会成本，而不是再实现一个单纯的 K 控制器。",
     evidence:[
+      evidence("paper:SpecSearch"),
       evidence("paper:BanditSpec"),
       evidence("paper:SmartSpec"),
       evidence("paper:AdaServe"),
@@ -117,9 +122,13 @@ export const specDecProblems: SpecDecProblem[] = [
     id:"tree-verification",
     title:"候选几何、分支条件与验证规则的协同设计",
     background:"候选树能够在一次目标前向中覆盖多个可能延续，但节点数、深度、分支条件概率和实际物理执行行是不同变量。块并行草稿输出的边缘分布未必适用于离开主链后的前缀；树越宽，未访问分支的 KV、递推状态和验证算力越可能成为无效工作。更重要的是，树结构和采样规则共同决定真正的 proposal law，评分较高并不意味着可以任意接受。",
-    limitations:"SpecInfer 用祖先 mask 共享前缀，Sequoia 联合树拓扑、设备成本与验证算法。Block Verification 表明即使候选不变，改变合法接受规则也可提高期望输出；标准推测采样的分布证明则要求实际条件提议分布。DForkTree 通过历史 PMI 改善分叉分数，JetSpec 从训练端构造分支条件草稿。前者的增量 fork 权重尚需分离归因，后者需要专门训练且高预算单流结果不能外推高并发。Ascend #23324 已把树构建、祖先注意力、GDN/卷积、KV compact 和 ACLGraph 落入 MRV2，长上下文任务并未获得与数学任务同样的收益；#23808 进一步动态裁剪树。#70590 还说明采样约束本身可以有跨位置状态，不能把每个候选行当作独立请求。",
+    limitations:"SpecInfer 用祖先 mask 共享前缀，Sequoia 联合树拓扑、设备成本与验证算法。Block Verification 表明即使候选不变，改变合法接受规则也可提高期望输出；标准推测采样的分布证明则要求实际条件提议分布。DForkTree 通过历史 PMI 改善分叉分数，JetSpec 从训练端构造分支条件草稿。前者的增量 fork 权重尚需分离归因，后者需要专门训练且高预算单流结果不能外推高并发。Ascend #23324 已把树构建、祖先注意力、GDN/卷积、KV compact 和 ACLGraph 落入 MRV2，长上下文任务并未获得与数学任务同样的收益；#23808 进一步动态裁剪树。#70590 还说明采样约束本身可以有跨位置状态，不能把每个候选行当作独立请求。\n\nCAST、ECHO 与 D3Tree 分别将硬件成本、批内深宽竞争和学习式节点生存率纳入树优化；必须比较相同候选质量和有效物理行约束。EAGLE-Pangu 的 NPU 分支提交、安全索引及 eager 对照进一步说明树移植需要验证后端状态不变量，不只是实现一个 tree attention kernel。",
     opportunity:"区分候选几何选择、真实条件提议与合法 verifier 三个层次，研究在相同节点预算和后端约束下，哪些分叉能提高有效前缀覆盖，以及何时链式块已足够。比较相同 drafter/target 下的链、静态树、代价感知树、PMI 修正和因果草稿；再固定候选图比较标准、block 或适用的树验证规则。先用小词表概率枚举、祖先 mask 与接受路径状态 oracle 检查正确性，再扫描节点/深度、图桶、长历史与负载。报告真实验证行、树构建成本、接受长度、ITL 与 goodput。若改用有损规则，单独报告质量契约；不把目标分布保持当作自动成立。",
     evidence:[
+      evidence("paper:CAST"),
+      evidence("paper:ECHO"),
+      evidence("paper:D3Tree"),
+      evidence("paper:EAGLE-Pangu"),
       evidence("paper:Leviathan et al."),
       evidence("paper:SpecInfer"),
       evidence("paper:Sequoia"),
