@@ -63,6 +63,22 @@ describe("SpecDec novice-to-research reading contract", () => {
     expect(render("/topics/speculative-decoding?view=report")).not.toContain("理论局部解码速率比");
   });
 
+  it("teaches the execution path before linking research assets", () => {
+    const guide = render("/topics/speculative-decoding");
+    const intro = guide.indexOf('id="specdec-start"');
+    const round = guide.indexOf('id="specdec-round-heading"');
+    const runtime = guide.indexOf('id="specdec-runtime"');
+    expect(intro).toBeGreaterThan(-1);
+    expect(round).toBeGreaterThan(intro);
+    expect(runtime).toBeGreaterThan(round);
+    expect(guide).toContain("Scheduler · 调度本轮工作");
+    expect(guide).toContain("Rejection Sampler · 验证与纠正");
+    expect(guide).toContain("vllm/v1/worker/gpu/spec_decode/rejection_sampler.py");
+    expect(guide).toContain("vLLM Ascend · Speculative Decoding 使用指南");
+    expect(guide).toContain("adaptive_verification.md");
+    expect(guide).toContain("普通解码：2");
+  });
+
   it("preserves the historical eight-chapter reader", () => {
     const report = render("/topics/speculative-decoding?view=report&edition=2026-11-18");
     expect(report).toContain("本章综合判断");
