@@ -47,7 +47,7 @@ export const specDecProblems: SpecDecProblem[] = [
   {
     id:"history", title:"长上下文与智能体任务中的草稿—目标信息协同",
     background:"长上下文推理与 Agent 多轮任务使两种原本不明显的成本同时增长：目标模型验证需要读更长的历史，草稿模型如果维护完整 KV 或重新投影目标隐藏特征，也要支付额外的计算和显存成本。当目标使用混合或线性 Attention 时，目标每轮推进可能很便宜，完整历史草稿反而成为瓶颈。\n\n另一方面，Agent 工作流中的工具调用格式、代码片段、重复模板与多轮反馈具有不同于一般对话的冗余结构。预测下一个局部片段未必需要草稿保留目标模型的所有历史，但过度删除信息会损伤特定任务的接受率，增加重新验证的次数。草稿与目标的历史表示是否必须相同，是值得独立研究的问题。",
-    limitations:"MagicDec 和 LongSpec 说明有界或稀疏草稿 KV 能降低长上下文成本；Windowed-MTP 针对原生预测模块的完整历史代价限制草稿注意力窗口，DLite 从目标局部特征进行历史无关预测，AgentSpec 利用工作流的语义分段与 Agent-level redundancy 组织候选和预算。它们分别改变草稿历史访问、信息接口、候选来源与批内分配，不能统一归为简单的 KV 压缩。AsymSpec 改变验证模型使用的上下文，还会改变参照目标，属于不同的质量—效率契约。\n\n社区 #63245 的 EAGLE-3 draft-only window 在 A40 的 32K 实验中同时改善接受长度与速度，说明历史缩减有时能够修正草稿对长历史的适应问题；#64109 则只为 DFlash/DSpark 实际会读取的尾部保留 KV 块，主要降低容量预留。两者的作用机制不同。#61589 通过 lookahead token 扩展本地 prefix cache 的块身份，解决部分草稿依赖块后一个 token 时的错误复用条件。REST 以文本匹配与检索代替神经草稿，为历史复用提供另一种信息接口。组内 DiffSpec 使用已提交历史构造检索候选并维护紧凑草稿状态；其与 lookahead APC 的组合仍需要验证共享前缀、检索更新及状态身份之间的关系。",
+    limitations:"MagicDec 和 LongSpec 说明有界或稀疏草稿 KV 能降低长上下文成本；Windowed-MTP 针对原生预测模块的完整历史代价限制草稿注意力窗口，DLite 从目标局部特征进行历史无关预测，AgentSpec 利用工作流的语义分段与 Agent-level redundancy 组织候选和预算。它们分别改变草稿历史访问、信息接口、候选来源与批内分配，不能统一归为简单的 KV 压缩。AsymSpec 改变验证模型使用的上下文，还会改变参照目标，属于不同的质量—效率契约。\n\n社区 #63245 的 EAGLE-3 draft-only window 在 A40 的 32K 实验中同时改善接受长度与速度，说明历史缩减有时能够修正草稿对长历史的适应问题；#64109 则只为 DFlash/DSpark 实际会读取的尾部保留 KV 块，主要降低容量预留。两者的作用机制不同。#61589 通过 lookahead token 扩展本地 prefix cache 的块身份，解决部分草稿依赖块后一个 token 时的错误复用条件。REST 以文本匹配与检索代替神经草稿，为历史复用提供另一种信息接口。检索式候选与 lookahead APC 的组合仍需要验证共享前缀、检索更新及状态身份之间的关系。",
     opportunity:"可以从信息需求而非单纯窗口长度出发设计草稿：根据任务阶段、上下文长度与历史重复性选择局部窗口、检索片段或目标中间特征，并按实际状态所有权组织 KV。对于轻量预测模块，研究训练目标能否同时兼顾接受分布、草稿历史访问量及特征传递成本；对检索路径，研究 committed history 与 APC 的互补性，以及历史更新与 cache reuse 的协议。\n\nSGLang #34043 的 fresh/resume 对照进一步表明，即使文本前缀完全相同，缓存命中恢复的 short-conv 状态仍可能错误。需要把信息裁剪和物理状态复用分别验证。\n\n评测时保留目标完整上下文作为精确推测基线，按历史长度、代码/工具调用/自然语言等工作流分层，比较固定窗口、动态窗口、目标特征和检索策略。固定总 HBM 与目标模型，单独观测接受长度、草稿投影、KV 容量、TTFT 与多轮输出 goodput。若使用不完整目标上下文，应额外报告相对于完整目标的质量变化，不能借用精确推测的分布保证。",
     evidence:[
       evidence("paper:Windowed-MTP"),
@@ -163,7 +163,7 @@ export const specDecProblems: SpecDecProblem[] = [
 
 export type SpecDecBaselineSource = { title: string; href: string; note: string };
 
-// Official implementation and public organization evidence are distinct from paper/PR cards.
+// Public upstream implementation sources are distinct from paper/PR cards.
 export const specDecBaselineSources: Record<string, SpecDecBaselineSource[]> = {
   "physical-budget": [
     {
@@ -180,11 +180,6 @@ export const specDecBaselineSources: Record<string, SpecDecBaselineSource[]> = {
       "title": "DeepInfer variable-length MTP scheduler",
       "href": "https://github.com/deepseek-ai/DeepInfer/blob/a679bb86ce36e883a98a97733492b686e5b9a08e/csrc/engine/mtp_varlen.hpp",
       "note": "维护 sampler 滑动中位数和分 graph size 的 forward 残差估计，结合启动画像进行动态预算。"
-    },
-    {
-      "title": "vLLM-HUST vSpec v0.15.1",
-      "href": "https://github.com/VLLM-HUST/vllm-hust-vSpec/blob/main/docs/v0.15.1-reproduction.md",
-      "note": "公开的 Qwen3.5/910B2 组件部署与匹配基线说明；独立测量启动编译/图捕获，组件成功非整模性能结论。"
     }
   ],
   "state-commit": [
@@ -192,11 +187,6 @@ export const specDecBaselineSources: Record<string, SpecDecBaselineSource[]> = {
       "title": "vLLM-Ascend SpecDec guide",
       "href": "https://github.com/vllm-project/vllm-ascend/blob/518e373bc375500675e0568eb091495e28eb0ac3/docs/source/user_guide/feature_guide/speculative_decoding.md",
       "note": "模型、方法、硬件和验证规则支持以具体版本为准。"
-    },
-    {
-      "title": "vLLM-HUST Accepted Token State Fusion",
-      "href": "https://github.com/VLLM-HUST/vllm-hust-accepted-state-fusion",
-      "note": "910B2组件同步完成162.89→69.22 μs（8活跃行）；R10十题筛选吞吐−6.39%、质量混杂，未通过整模筛选，默认关闭。"
     },
     {
       "title": "SGLang SpecDec guide",
@@ -225,16 +215,6 @@ export const specDecBaselineSources: Record<string, SpecDecBaselineSource[]> = {
   ],
   "critical-path": [
     {
-      "title": "IntelliStream StateAxis · Issue #7 closure",
-      "href": "https://github.com/intellistream/stateaxis-speculative-decoding/blob/adae8aa827525dc47bc8ebc0060371955b86d29e/evidence/ISSUE7_SPECULATIVE_DECODING_CLOSURE.md",
-      "note": "B32 K8 验证组件4.112×，但冻结 prompt-lookup 的理想集成上界仅约1.016–1.019×，未通过1.20×门槛；未交付完整 serving。"
-    },
-    {
-      "title": "vLLM-HUST Accepted Token State Fusion",
-      "href": "https://github.com/VLLM-HUST/vllm-hust-accepted-state-fusion",
-      "note": "910B2组件同步完成162.89→69.22 μs（8活跃行）；R10十题筛选吞吐−6.39%、质量混杂，未通过整模筛选，默认关闭。"
-    },
-    {
       "title": "DeepInfer TileLang verification scheduling",
       "href": "https://github.com/deepseek-ai/DeepInfer/blob/a679bb86ce36e883a98a97733492b686e5b9a08e/deepinfer/model_executor/layers/tilelang_ops/schedule_mtp_varlen.py",
       "note": "实际变长验证的设备执行入口；硬件、编译环境及模型条件需匹配。"
@@ -245,16 +225,6 @@ export const specDecBaselineSources: Record<string, SpecDecBaselineSource[]> = {
       "title": "vLLM Dynamic SD",
       "href": "https://github.com/vllm-project/vllm/blob/24bf1ef10180c6c773ac67ef722877e0f0b4ab22/docs/features/speculative_decoding/dynamic_speculative_decoding.md",
       "note": "按 batch size 查表选择 K（含0）；耦合 MoE DP 回退静态 K，dense 独立 DP 不同。"
-    },
-    {
-      "title": "vLLM-HUST vSpec v0.15.1",
-      "href": "https://github.com/VLLM-HUST/vllm-hust-vSpec/blob/main/docs/v0.15.1-reproduction.md",
-      "note": "公开的 Qwen3.5/910B2 组件部署与匹配基线说明；独立测量启动编译/图捕获，组件成功非整模性能结论。"
-    },
-    {
-      "title": "IntelliStream StateAxis · Issue #7 closure",
-      "href": "https://github.com/intellistream/stateaxis-speculative-decoding/blob/adae8aa827525dc47bc8ebc0060371955b86d29e/evidence/ISSUE7_SPECULATIVE_DECODING_CLOSURE.md",
-      "note": "B32 K8 验证组件4.112×，但冻结 prompt-lookup 的理想集成上界仅约1.016–1.019×，未通过1.20×门槛；未交付完整 serving。"
     }
   ],
   "tree-verification": [
