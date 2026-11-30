@@ -115,7 +115,6 @@ describe("refactored website views", () => {
     expect(specHtml).toContain("草稿如何生成，候选如何组织？");
     expect(specHtml).toContain("接受更多，就一定更快吗？");
     expect(specHtml).toContain("社区报告档案");
-    expect(specHtml).toContain("view=report");
     expect(specHtml).toContain("view=paper");
     expect(specHtml).toContain("view=report");
   });
