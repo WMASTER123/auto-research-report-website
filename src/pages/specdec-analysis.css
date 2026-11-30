@@ -1,4 +1,4 @@
-/* Scoped to the SpecDec problem-driven preview. */
+/* SpecDec analysis: all styles are scoped to this topic. */
 .specdec-analysis{display:grid;gap:1.25rem;color:var(--ink-primary);line-height:1.7}
 .specdec-analysis h2{font-size:clamp(1.15rem,2.4vw,1.55rem);line-height:1.45;margin:.35rem 0 .65rem}
 .specdec-analysis h3{font-size:1rem;margin:.3rem 0 .5rem}
@@ -6,52 +6,57 @@
 .specdec-analysis a{color:var(--brand-primary);text-underline-offset:.2em}
 .specdec-analysis button,.specdec-analysis input{font:inherit}
 .specdec-analysis button{cursor:pointer;border:1px solid var(--border-default);border-radius:var(--radius-sm);background:var(--bg-surface);color:var(--ink-primary);padding:.5rem .75rem}
-.specdec-analysis button[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand-primary);color:var(--brand-primary);font-weight:700}
+.specdec-analysis button:disabled{cursor:default;opacity:.5}
+.specdec-analysis button[aria-pressed=true],.specdec-analysis button[aria-current=location]{background:var(--brand-soft);border-color:var(--brand-primary);color:var(--brand-primary);font-weight:700}
 .specdec-analysis :focus-visible{outline:2px solid var(--brand-primary);outline-offset:3px}
 .sd-analysis-intro,.sd-analysis-problem{border:1px solid var(--border-default);border-radius:var(--radius-lg);padding:clamp(1rem,2.5vw,1.65rem);min-width:0}
 .sd-analysis-count{font-weight:700;color:var(--brand-primary)}
-.sd-analysis-jump{display:flex;gap:.5rem;flex-wrap:wrap}
+.sd-analysis-jump,.sd-analysis-filter,.sd-analysis-filter [role=group]{display:flex;gap:.5rem;flex-wrap:wrap}
 .sd-analysis-jump button{font-size:.82rem;text-align:left}
-.sd-analysis-filter{display:flex;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
-.sd-analysis-filter [role=group]{display:flex;gap:.35rem;flex-wrap:wrap}
-.sd-analysis-filter input{border:1px solid var(--border-default);border-radius:var(--radius-sm);padding:.5rem .75rem;background:var(--bg-surface);color:var(--ink-primary);min-width:0;flex:1}
+.sd-analysis-filter{justify-content:space-between}
+.sd-analysis-filter input{border:1px solid var(--border-default);border-radius:var(--radius-sm);padding:.5rem .75rem;background:var(--bg-surface);color:var(--ink-primary);min-width:12rem;flex:1}
+.sd-filter-count{color:var(--ink-secondary)}
 .sd-analysis-problem{scroll-margin-top:5rem}
+.sd-analysis-problem>h2{padding-bottom:.75rem;border-bottom:1px solid var(--border-default)}
 .sd-analysis-problem>h2>span{color:var(--brand-primary);font-variant-numeric:tabular-nums}
-.sd-analysis-gap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:1rem 0}
-.sd-analysis-gap>div{border:1px solid var(--border-default);border-radius:var(--radius-md);padding:.85rem;background:var(--bg-surface)}
-.sd-analysis-gap>div:last-child{background:var(--brand-soft);border-color:var(--border-accent)}
-.sd-analysis-gap .specdec-guide-eyebrow,.sd-analysis-intro .specdec-guide-eyebrow{color:var(--brand-primary);font-size:.76rem;font-weight:700}
-.sd-analysis-evidence{margin-top:1.15rem}
-.sd-analysis-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;align-items:start}
-.sd-analysis-cards details{border:1px solid var(--border-default);border-radius:var(--radius-md);background:var(--bg-surface);min-width:0}
-.sd-analysis-cards summary{display:grid;gap:.4rem;padding:.85rem;cursor:pointer;list-style:none}
-.sd-analysis-cards summary::-webkit-details-marker{display:none}
-.sd-analysis-cards summary:after{content:"展开证据 +";font-size:.75rem;color:var(--brand-primary)}
-.sd-analysis-cards details[open] summary:after{content:"收起 −"}
-.sd-analysis-cards summary strong{font-size:.92rem;overflow-wrap:anywhere}
-.sd-analysis-cards summary span{font-size:.82rem}
-.sd-card-kind{font-weight:650;color:var(--brand-primary)}
-.sd-card-detail{border-top:1px solid var(--border-default);padding:.8rem}
-.sd-card-detail a{font-size:.82rem}
-.sd-analysis-archive{display:flex;gap:1rem;flex-wrap:wrap;font-size:.85rem}
-@media(max-width:760px){.sd-analysis-gap,.sd-analysis-cards{grid-template-columns:minmax(0,1fr)}}
-
-/* Research prose needs a readable full-width column, not three narrow cards. */
 .sd-analysis-gap{display:flex;flex-direction:column;gap:0;margin:1.25rem 0}
-.sd-analysis-gap>div,.sd-analysis-gap>div:last-child{background:transparent;border:0;border-radius:0;padding:1.15rem 0;border-top:1px solid var(--border-default)}
+.sd-analysis-gap>div{padding:1.15rem 0;border-top:1px solid var(--border-default)}
 .sd-analysis-gap>div:first-child{border-top:0;padding-top:.25rem}
 .sd-analysis-gap>div>h3{font-size:1.04rem;font-weight:700;margin:.15rem 0 .7rem}
 .sd-analysis-gap>div>p:not(.specdec-guide-eyebrow){font-size:.94rem;line-height:1.9;margin:.65rem 0;max-width:100ch}
 .sd-analysis-gap>div:last-child{border-left:3px solid var(--brand-primary);padding-left:1rem}
-.sd-analysis-gap>div:last-child>h3{color:var(--brand-primary)}
-.sd-analysis-problem>h2{padding-bottom:.75rem;border-bottom:1px solid var(--border-default)}
+.sd-analysis-gap>div:last-child>h3,.sd-analysis-gap .specdec-guide-eyebrow,.sd-analysis-intro .specdec-guide-eyebrow{color:var(--brand-primary)}
+.sd-baselines{margin:1rem 0;border:1px solid var(--border-default);border-radius:var(--radius-md);padding:.8rem}
+.sd-baselines summary{cursor:pointer;font-weight:650}
+.sd-baselines>div{margin:.7rem 0;padding-top:.5rem;border-top:1px solid var(--border-default)}
+.sd-analysis-evidence{margin-top:1.15rem}
 .sd-analysis-evidence>h3{margin-bottom:.75rem}
+.sd-analysis-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;align-items:stretch}
+.sd-evidence-card{display:flex;flex-direction:column;border:1px solid var(--border-default);border-radius:var(--radius-md);background:var(--bg-surface);min-width:0}
+.specdec-analysis .sd-evidence-open{display:grid;gap:.4rem;text-align:left;flex:1;border:0;padding:.85rem;background:transparent;align-content:start}
+.sd-evidence-open:hover{background:var(--brand-soft)}
+.sd-evidence-open strong{font-size:.94rem;overflow-wrap:anywhere}
+.sd-evidence-open>span{font-size:.82rem}
+.sd-card-meta{display:flex;gap:.35rem;flex-wrap:wrap;font-size:.72rem}
+.sd-card-meta span{padding:.08rem .4rem;border:1px solid var(--border-default);border-radius:var(--radius-sm)}
+.sd-card-meta span[data-status="已合并"]{color:var(--brand-primary)}
+.sd-card-authors,.sd-dialog-context{font-size:.78rem;color:var(--ink-secondary)}
+.sd-card-open-label{color:var(--brand-primary);font-weight:650}
+.sd-card-source{font-size:.75rem;padding:0 .85rem .65rem;align-self:flex-start}
+.sd-evidence-dialog{width:min(760px,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:0;border:1px solid var(--border-default);border-radius:var(--radius-lg);background:var(--bg-surface);color:var(--ink-primary);overflow:auto}
+.sd-evidence-dialog::backdrop{background:rgba(0,0,0,.48)}
+.sd-dialog-inner{padding:clamp(1rem,3vw,1.7rem)}
+.sd-dialog-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.sd-dialog-header>div{min-width:0}
+.sd-dialog-header h2{overflow-wrap:anywhere}
+.sd-dialog-header>button{flex-shrink:0}
+.sd-dialog-summary{font-weight:600}
+.sd-card-detail>section{border-top:1px solid var(--border-default);margin-top:.8rem;padding-top:.8rem}
+.sd-card-detail h3{color:var(--brand-primary)}
+.sd-card-detail p{overflow-wrap:anywhere}
+.sd-card-detail footer{display:flex;flex-direction:column;gap:.35rem;margin-top:1rem;border-top:1px solid var(--border-default);padding-top:.65rem;font-size:.82rem;overflow-wrap:anywhere}
+.sd-dialog-nav,.sd-dialog-nav>div{display:flex;gap:.4rem;flex-wrap:wrap}
+.sd-dialog-nav{justify-content:space-between;margin-top:1rem}
+.sd-analysis-archive{display:flex;gap:1rem;flex-wrap:wrap;font-size:.85rem}
+@media(max-width:760px){.sd-analysis-cards{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:540px){.sd-analysis-gap>div>p:not(.specdec-guide-eyebrow){font-size:.9rem;line-height:1.8}}
-
-/* Evidence cards: concise three-part technical reading, independent of research prose. */
-.sd-card-detail{padding:1rem}
-.sd-card-detail>section+section{border-top:1px solid var(--border-default);margin-top:.8rem;padding-top:.8rem}
-.sd-card-detail h4{font-size:.86rem;line-height:1.5;margin:0 0 .35rem;color:var(--brand-primary)}
-.sd-card-detail>section p{font-size:.86rem;line-height:1.8;margin:0;overflow-wrap:anywhere}
-.sd-card-detail footer{display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;margin-top:1rem;border-top:1px solid var(--border-default);padding-top:.65rem}
-.sd-card-detail footer span{font-size:.72rem;color:var(--ink-secondary);overflow-wrap:anywhere}

@@ -151,3 +151,125 @@ export const specDecProblems: SpecDecProblem[] = [
     ]
   }
 ];
+
+export type SpecDecBaselineSource = { title: string; href: string; note: string };
+
+// Official implementation and public organization evidence are distinct from paper/PR cards.
+export const specDecBaselineSources: Record<string, SpecDecBaselineSource[]> = {
+  "physical-budget": [
+    {
+      "title": "vLLM Dynamic SD",
+      "href": "https://github.com/vllm-project/vllm/blob/24bf1ef10180c6c773ac67ef722877e0f0b4ab22/docs/features/speculative_decoding/dynamic_speculative_decoding.md",
+      "note": "按 batch size 查表选择 K（含0）；耦合 MoE DP 回退静态 K，dense 独立 DP 不同。"
+    },
+    {
+      "title": "vLLM Adaptive Verification",
+      "href": "https://github.com/vllm-project/vllm/blob/24bf1ef10180c6c773ac67ef722877e0f0b4ab22/docs/features/speculative_decoding/adaptive_verification.md",
+      "note": "全局 survival probability 排序 + startup 形状成本画像；当前快照要求 FULL graph、支持 device-decided query length，排除 LoRA/PP。"
+    },
+    {
+      "title": "DeepInfer variable-length MTP scheduler",
+      "href": "https://github.com/deepseek-ai/DeepInfer/blob/a679bb86ce36e883a98a97733492b686e5b9a08e/csrc/engine/mtp_varlen.hpp",
+      "note": "维护 sampler 滑动中位数和分 graph size 的 forward 残差估计，结合启动画像进行动态预算。"
+    },
+    {
+      "title": "vLLM-HUST vSpec v0.15.1",
+      "href": "https://github.com/VLLM-HUST/vllm-hust-vSpec/blob/main/docs/v0.15.1-reproduction.md",
+      "note": "公开的 Qwen3.5/910B2 组件部署与匹配基线说明；独立测量启动编译/图捕获，组件成功非整模性能结论。"
+    }
+  ],
+  "state-commit": [
+    {
+      "title": "vLLM-Ascend SpecDec guide",
+      "href": "https://github.com/vllm-project/vllm-ascend/blob/518e373bc375500675e0568eb091495e28eb0ac3/docs/source/user_guide/feature_guide/speculative_decoding.md",
+      "note": "模型、方法、硬件和验证规则支持以具体版本为准。"
+    },
+    {
+      "title": "vLLM-HUST Accepted Token State Fusion",
+      "href": "https://github.com/VLLM-HUST/vllm-hust-accepted-state-fusion",
+      "note": "910B2组件同步完成162.89→69.22 μs（8活跃行）；R10十题筛选吞吐−6.39%、质量混杂，未通过整模筛选，默认关闭。"
+    },
+    {
+      "title": "SGLang SpecDec guide",
+      "href": "https://github.com/sgl-project/sglang/blob/f4c16239a557734690ff6652e392f36ac3788798/docs/docs/advanced_features/speculative_decoding.mdx",
+      "note": "区分 MTP、DFlash、block verification 与 overlap 的支持条件。"
+    }
+  ],
+  "history": [
+    {
+      "title": "DeepInfer deployment Q&A",
+      "href": "https://github.com/deepseek-ai/DeepInfer/blob/a679bb86ce36e883a98a97733492b686e5b9a08e/doc/inference_deployment_qa.md",
+      "note": "YOCO/SWA 的 APC hit 与可回溯尾部、DSpark变长验证相互约束；生产部署机制实例。"
+    }
+  ],
+  "distributed": [
+    {
+      "title": "vLLM Dynamic SD",
+      "href": "https://github.com/vllm-project/vllm/blob/24bf1ef10180c6c773ac67ef722877e0f0b4ab22/docs/features/speculative_decoding/dynamic_speculative_decoding.md",
+      "note": "按 batch size 查表选择 K（含0）；耦合 MoE DP 回退静态 K，dense 独立 DP 不同。"
+    },
+    {
+      "title": "vLLM Adaptive Verification",
+      "href": "https://github.com/vllm-project/vllm/blob/24bf1ef10180c6c773ac67ef722877e0f0b4ab22/docs/features/speculative_decoding/adaptive_verification.md",
+      "note": "全局 survival probability 排序 + startup 形状成本画像；当前快照要求 FULL graph、支持 device-decided query length，排除 LoRA/PP。"
+    }
+  ],
+  "critical-path": [
+    {
+      "title": "IntelliStream StateAxis · Issue #7 closure",
+      "href": "https://github.com/intellistream/stateaxis-speculative-decoding/blob/adae8aa827525dc47bc8ebc0060371955b86d29e/evidence/ISSUE7_SPECULATIVE_DECODING_CLOSURE.md",
+      "note": "B32 K8 验证组件4.112×，但冻结 prompt-lookup 的理想集成上界仅约1.016–1.019×，未通过1.20×门槛；未交付完整 serving。"
+    },
+    {
+      "title": "vLLM-HUST Accepted Token State Fusion",
+      "href": "https://github.com/VLLM-HUST/vllm-hust-accepted-state-fusion",
+      "note": "910B2组件同步完成162.89→69.22 μs（8活跃行）；R10十题筛选吞吐−6.39%、质量混杂，未通过整模筛选，默认关闭。"
+    },
+    {
+      "title": "DeepInfer TileLang verification scheduling",
+      "href": "https://github.com/deepseek-ai/DeepInfer/blob/a679bb86ce36e883a98a97733492b686e5b9a08e/deepinfer/model_executor/layers/tilelang_ops/schedule_mtp_varlen.py",
+      "note": "实际变长验证的设备执行入口；硬件、编译环境及模型条件需匹配。"
+    }
+  ],
+  "profitability": [
+    {
+      "title": "vLLM Dynamic SD",
+      "href": "https://github.com/vllm-project/vllm/blob/24bf1ef10180c6c773ac67ef722877e0f0b4ab22/docs/features/speculative_decoding/dynamic_speculative_decoding.md",
+      "note": "按 batch size 查表选择 K（含0）；耦合 MoE DP 回退静态 K，dense 独立 DP 不同。"
+    },
+    {
+      "title": "vLLM-HUST vSpec v0.15.1",
+      "href": "https://github.com/VLLM-HUST/vllm-hust-vSpec/blob/main/docs/v0.15.1-reproduction.md",
+      "note": "公开的 Qwen3.5/910B2 组件部署与匹配基线说明；独立测量启动编译/图捕获，组件成功非整模性能结论。"
+    },
+    {
+      "title": "IntelliStream StateAxis · Issue #7 closure",
+      "href": "https://github.com/intellistream/stateaxis-speculative-decoding/blob/adae8aa827525dc47bc8ebc0060371955b86d29e/evidence/ISSUE7_SPECULATIVE_DECODING_CLOSURE.md",
+      "note": "B32 K8 验证组件4.112×，但冻结 prompt-lookup 的理想集成上界仅约1.016–1.019×，未通过1.20×门槛；未交付完整 serving。"
+    }
+  ],
+  "tree-verification": [
+    {
+      "title": "vLLM-Ascend SpecDec guide",
+      "href": "https://github.com/vllm-project/vllm-ascend/blob/518e373bc375500675e0568eb091495e28eb0ac3/docs/source/user_guide/feature_guide/speculative_decoding.md",
+      "note": "模型、方法、硬件和验证规则支持以具体版本为准。"
+    },
+    {
+      "title": "vLLM Adaptive Verification",
+      "href": "https://github.com/vllm-project/vllm/blob/24bf1ef10180c6c773ac67ef722877e0f0b4ab22/docs/features/speculative_decoding/adaptive_verification.md",
+      "note": "全局 survival probability 排序 + startup 形状成本画像；当前快照要求 FULL graph、支持 device-decided query length，排除 LoRA/PP。"
+    }
+  ],
+  "draft-alignment": [
+    {
+      "title": "vLLM Speculators",
+      "href": "https://github.com/vllm-project/speculators",
+      "note": "公开草稿训练、模型与部署工程入口；训练权重、目标特征接口和实际 verifier 需配套。"
+    },
+    {
+      "title": "DFlash author code",
+      "href": "https://github.com/z-lab/dflash/tree/07ebd93db9f472af339b644bb70221ad8428328a",
+      "note": "固定源码入口；原始 DFlash 与后续 DFlash2 需要分别匹配论文、模型与实现。"
+    }
+  ]
+};
