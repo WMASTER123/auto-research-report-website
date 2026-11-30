@@ -185,7 +185,7 @@ export const specDecEvidence = {
     "summary": "动态 K 减少逻辑长度后，草稿不再总以最大宽度执行。",
     "problem": "Dynamic SD 将逻辑 K 减小后，DFlash/DFlash2 仍按最大 K7 运行草稿 query pass。",
     "method": "新增 opt-in narrow flag，以实际 K+1 行执行草稿，按宽度准备可用执行图。",
-    "outcome": "单 H100 Qwen3-8B、MT-Bench greedy、c128：DFlash2 11331→13917 tok/s（+22.8%），最佳静态 K1 为14203；plain DFlash 接受长度1.67→1.62。额外图宽度与质量变化使该功能默认关闭。 作者记录图数量53→207、捕获+2秒、显存1.49→1.50GiB；8个greedy prompts中7个逐字匹配。",
+    "outcome": "单 H100 Qwen3-8B、MT-Bench greedy、c128：DFlash2 11331→13917 tok/s（+22.8%），最佳静态 K1 为14203；plain DFlash 接受长度1.67→1.62。额外图宽度与质量变化使该功能默认关闭。作者记录图数量53→207、捕获+2秒、显存1.49→1.50GiB；8个greedy prompts中7个逐字匹配。",
     "locator": "PR description · Motivation / Changes / Validation",
     "checkedAt": "2026-11-30",
     "repository": "vllm-project/vllm",
@@ -325,7 +325,7 @@ export const specDecEvidence = {
     "summary": "侧流提交、ready/done 事件及合并图回放。",
     "problem": "RecoverSSM 的 CPU 长度快照等待及采样后恢复工作阻塞下一阶段；多个恢复组分别发射还产生开销。",
     "method": "登记可直接消费设备长度的 backend/builder，producer/consumer 同步跳过；侧流 Plan/Compact/Commit，ready/done 与所有权 fence，兼容组共享 graph replay，启动前预算 graph 内存。",
-    "outcome": "作者冻结 A5 集成、Qwen3.8 W4A8、P4+D4、TP2×DP2/EP4、C192：9440.956→10158.420 tok/s、TPOT17.032→15.712 ms（组合配置）。async/capture 默认关闭，colocated APC 异步不含在内，当前独立主线硬件 CI 待完成。 PP=PCP=DCP=1；侧流与MTP区间重叠约99.83%不等于消除同等恢复成本。",
+    "outcome": "作者冻结 A5 集成、Qwen3.8 W4A8、P4+D4、TP2×DP2/EP4、C192：9440.956→10158.420 tok/s、TPOT17.032→15.712 ms（组合配置）。async/capture 默认关闭，colocated APC 异步不含在内，当前独立主线硬件 CI 待完成。PP=PCP=DCP=1；侧流与MTP区间重叠约99.83%不等于消除同等恢复成本。",
     "locator": "PR description · Motivation / Changes / Validation",
     "checkedAt": "2026-11-30",
     "repository": "vllm-project/vllm-ascend",
@@ -674,7 +674,7 @@ export const specDecEvidence = {
     "summary": "草稿 751→463 μs，整步 8.39→8.12 ms。",
     "problem": "Kimi-K3.1 GQA SWA DSpark 草稿仍走通用执行路径，而 MLA preview 已有 latency-specialized drafter。",
     "method": "将 Qwen3DSparkModel 接入专用草稿执行器，在 decode_backend=latency_specialized 下复用专用实现。",
-    "outcome": "8×B300 TP8+DCP8、K4 batch1，draft751→463 μs（−38%），整步8.39→8.12 ms（−3.2%）；target verify 约7.2ms。局部加速受阶段占比约束，普通配置不变。 GPU kernel归类（有重叠）：GEMM277→164μs、Markov146→45、LM Head47→47；6个prompt吞吐差异在噪声范围。",
+    "outcome": "8×B300 TP8+DCP8、K4 batch1，draft751→463 μs（−38%），整步8.39→8.12 ms（−3.2%）；target verify 约7.2ms。局部加速受阶段占比约束，普通配置不变。GPU kernel归类（有重叠）：GEMM277→164μs、Markov146→45、LM Head47→47；6个prompt吞吐差异在噪声范围。",
     "locator": "PR description · Motivation / Changes / Validation",
     "checkedAt": "2026-11-30",
     "repository": "vllm-project/vllm",
@@ -912,7 +912,7 @@ export const specDecEvidence = {
     "summary": "使单 token KDA verify 避免重复读取及 fold 状态。",
     "problem": "KDA ReplaySSM 在 adaptive steps=0 时仍写 ring 并 fold，重复读写 FP32 状态，抵消高负载回退价值。",
     "method": "对满足条件的 EAGLE-family 单 token verify 原地更新 temporal，跳过 ring fold，保留 track snapshot 与 conv rollback。",
-    "outcome": "B300 GLM-5.3-Flash NVFP4 TP4，batch448 普通 AR22.49ms，steps0 25.99→22.67ms；batch128 12.23→11.64ms（AR11.39）。仅覆盖特定 ReplaySSM 路径，草稿权重/KV 驻留未解决。 数字来自v0.5.23 backport组合，尚未完成main端到端测量。",
+    "outcome": "B300 GLM-5.3-Flash NVFP4 TP4，batch448 普通 AR22.49ms，steps0 25.99→22.67ms；batch128 12.23→11.64ms（AR11.39）。仅覆盖特定 ReplaySSM 路径，草稿权重/KV 驻留未解决。数字来自v0.5.23 backport组合，尚未完成main端到端测量。",
     "locator": "PR description · Motivation / Modifications / Validation",
     "checkedAt": "2026-11-30",
     "repository": "sgl-project/sglang",
@@ -925,7 +925,7 @@ export const specDecEvidence = {
     "summary": "标准精确推测采样的概率合同。",
     "problem": "目标串行采样昂贵，但草稿预测错误不能改变目标输出分布。",
     "method": "从实际草稿条件分布 q 采样，按 min(1,p/q) 接受；拒绝后从归一化正残差采样，全部接受后再从目标分布取一枚 token。",
-    "outcome": "在相同条件前缀与实际 proposal law 下保持目标分布；不是任意动态候选筛选的通用证明。",
+    "outcome": "作者在 T5-XXL 上相对标准 T5X 实现报告2–3×加速；理论保证在实际条件提议分布和对应目标分布下保持采样分布，不适用于未经修正的任意动态筛选。",
     "locator": "§§2–3、Algorithm 1",
     "venue": "ICML 2023",
     "readDepth": "论文机制与实验",
@@ -991,7 +991,7 @@ export const specDecEvidence = {
   "paper:Sequoia": {
     "kind": "paper",
     "title": "Sequoia",
-    "href": "https://arxiv.org/abs/2402.12374",
+    "href": "https://arxiv.org/abs/2402.12374v3",
     "summary": "硬件感知的树拓扑与采样验证。",
     "problem": "固定树拓扑不适应设备、验证预算与温度。",
     "method": "动态规划分配树节点，结合设备验证成本选择宽深，并设计稳健树采样与验证规则。",
@@ -1008,7 +1008,7 @@ export const specDecEvidence = {
       "Zhihao Jia",
       "Beidi Chen"
     ],
-    "fullTitle": "Sequoia: Scalable and Robust Speculative Decoding"
+    "fullTitle": "Sequoia: Scalable, Robust, and Hardware-aware Speculative Decoding"
   },
   "paper:DForkTree": {
     "kind": "paper",
@@ -1042,7 +1042,16 @@ export const specDecEvidence = {
     "authors": [
       "Lanxiang Hu",
       "Zhaoxiang Feng",
-      "Yulun Wu"
+      "Yulun Wu",
+      "Haoran Yuan",
+      "Yujie Zhao",
+      "Yu-Yang Qian",
+      "Bojun Wang",
+      "Peng Zhao",
+      "Daxin Jiang",
+      "Yibo Zhu",
+      "Tajana Rosing",
+      "Hao Zhang"
     ],
     "fullTitle": "JetSpec: Breaking the Scaling Ceiling of Speculative Decoding with Parallel Tree Drafting"
   },
@@ -1104,7 +1113,7 @@ export const specDecEvidence = {
       "Mengwei Xu",
       "Yun Ma"
     ],
-    "fullTitle": "NanoSpec"
+    "fullTitle": "NanoSpec: Accelerating Speculative Decoding using Minimalist In-Context Vocabularies"
   },
   "paper:Saguaro": {
     "kind": "paper",
@@ -1113,7 +1122,7 @@ export const specDecEvidence = {
     "summary": "预测验证结果，提前生成下一轮候选。",
     "problem": "下一轮草稿依赖当前目标验证结果，草稿内部并行并不能消除轮间依赖。",
     "method": "验证期间预测可能提交路径并提前生成下一轮草稿，命中复用，否则回退；预算限制提前计算。",
-    "outcome": "作者报告较优化推测基线平均约30%收益；提前计算增加候选、缓存和竞争，不是同设备草稿与验证无条件重叠。",
+    "outcome": "作者报告相对优化推测解码基线最高2×、相对开源推理引擎普通解码最高5×；提前计算增加候选、缓存与资源竞争，不等同于同设备草稿和验证无条件重叠。",
     "locator": "官方会议摘要",
     "venue": "ICLR 2026",
     "readDepth": "摘要核查",

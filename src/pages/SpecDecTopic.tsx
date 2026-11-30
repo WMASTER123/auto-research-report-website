@@ -43,7 +43,7 @@ export default function SpecDecTopic({ topic }: { topic: Topic }) {
   return <TopicDetailLayout
     className="specdec-topic"
     title={title}
-    subtitle="大语言模型推测解码：提案、验证、合法状态与 Serving"
+    subtitle="大语言模型推测解码：候选生成、验证、状态管理与 Serving"
     navLabel="推测解码专题分区"
     sections={sections.map(({ id, label, search }) => ({
       label,

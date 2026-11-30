@@ -146,7 +146,7 @@ export default function SpecDecAnalysis() {
     <header className="sd-analysis-intro">
       <p className="specdec-guide-eyebrow">PROBLEM-DRIVEN RESEARCH</p>
       <h2>从推测解码的真实系统瓶颈寻找研究机会</h2>
-      <p>从提议、验证、状态、执行与服务负载出发，辨析已有方案和剩余研究机会。点击卡片阅读具体问题、方法和证据。</p>
+      <p>围绕候选生成、验证、状态管理与服务负载，分析已有方法的适用范围及仍待解决的系统问题。</p>
       <p className="sd-analysis-count">{specDecProblems.length} 个研究问题 · {paperCount} 篇独立论文 · {prCount} 条独立 PR · {allEntries.length} 次资源关联 · 2026-11-30</p>
     </header>
     <nav className="sd-analysis-jump" aria-label="研究问题导航">{specDecProblems.map((problem, index) =>
@@ -163,7 +163,7 @@ export default function SpecDecAnalysis() {
       <h2 id={"sd-heading-" + problem.id}><span>{String(specDecProblems.indexOf(problem) + 1).padStart(2, "0")}</span> {problem.title}</h2>
       <div className="sd-analysis-gap">{([["背景（痛点与场景）", problem.background], ["相关工作与现有局限", problem.limitations], ["研究机会", problem.opportunity]] as const).map(([title, body], index) =>
         <div key={title}><p className="specdec-guide-eyebrow">0{index + 1}</p><h3>{title}</h3>{body.split("\n\n").map((paragraph, i) => <p key={i}>{referencedParagraph(paragraph, problem.evidence)}</p>)}</div>)}</div>
-      {problem.id === "history" && <p><Link to="/group-mods/diffspec?view=compare">相关组内 MOD：DiffSpec ↗</Link></p>}
+      {problem.id === "history" && <p><Link to="/group-mods/diffspec?view=compare">相关 MOD：DiffSpec ↗</Link></p>}
       <details className="sd-baselines"><summary>官方文档与公开实现（{specDecBaselineSources[problem.id]?.length ?? 0}）</summary>
         {(specDecBaselineSources[problem.id] ?? []).map(source => <div key={source.href}><a href={source.href} target="_blank" rel="noreferrer">{source.title} ↗</a><p>{source.note}</p></div>)}
       </details>
@@ -182,7 +182,7 @@ export default function SpecDecAnalysis() {
         </div>;
       })}
     </section>)}
-    <footer className="sd-analysis-archive"><Link to={{search:"view=paper"}}>学术综述（历史资产）</Link><Link to={{search:"view=report"}}>社区报告档案</Link></footer>
+    <footer className="sd-analysis-archive"><Link to={{search:"view=paper"}}>学术综述</Link><Link to={{search:"view=report"}}>社区报告档案</Link></footer>
     {active && <EvidenceDialog entry={active} scope={scope} setScope={setScope} previous={sequence[position - 1]} next={sequence[position + 1]} onSelect={selectEntry} onClose={closeEntry}/>}
   </article>;
 }

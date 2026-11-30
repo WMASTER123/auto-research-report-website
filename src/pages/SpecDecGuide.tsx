@@ -63,7 +63,7 @@ function StartHere() {
     </figure>
     <h3>从串行生成到并行验证</h3>
     <p>低并发 Decode 常常受模型权重读取和设备带宽限制：每次只处理少量 token，却需要访问大量权重。若一次 Target 前向能处理多个已知候选位置，就可能复用权重读取并利用空闲计算资源。草稿模型、模型自带预测头或历史检索提供便宜的候选，Target 仍负责最终判断。</p>
-    <p><strong>推测解码（Speculative Decoding）用额外的候选计算，换取更少的串行 Target 前向。</strong> 最终生成仍由目标模型及其验证规则决定。</p>
+    <p><strong>推测解码（Speculative Decoding）用额外的候选计算，换取更少的串行 Target 前向。</strong> 采用精确验证时，输出遵循目标模型的参考解码规则。</p>
   </section>;
 }
 
@@ -168,7 +168,7 @@ function CostDemo() {
         <div className="specdec-mech-legend"><span data-cost="draft">草稿 {cost.draft.toFixed(2)}</span><span data-cost="verify">验证 {cost.verify.toFixed(2)}</span><span data-cost="other">其他 {cost.other.toFixed(2)}</span></div>
       </div>
     </div>
-    <p className="specdec-mech-note">模型假设：普通解码单 token 耗时为 1，每个草稿成本可调（默认0.10），其他轮次成本0.08；阶段串行、条件接受概率恒定，忽略 EOS、排队和重叠。K=0 表示保留投机运行时的关闭草稿模式；真正 AR 基线耗时为1。</p>
+    <p className="specdec-mech-note">模型假设：普通解码单 token 耗时为 1，每个草稿位置的成本可调（默认 0.10），其他轮次成本为 0.08；阶段串行、条件接受概率恒定，忽略 EOS、排队和重叠。K=0 表示保留投机运行时的关闭草稿模式；真正 AR 基线耗时为1。</p>
     <details><summary>计算关系与适用条件</summary><p>期望输出 E[L] = 1 + α + α² + … + αᴷ；轮次耗时 T = cK + (1 + δK) + 0.08，其中 c 为每个草稿位置成本，δ 为新增验证位置成本。速率比 S = E[L] / T。α 是此前候选均被接受条件下的接受概率，不要求实际事件独立。真实验证成本与批大小、上下文、专家路由及内核布局有关，不能由此直接推算 Serving 吞吐量。</p></details>
   </section>;
 }
@@ -215,7 +215,7 @@ function RuntimeGuide() {
       <button type="button" aria-pressed={backend === "ascend"} onClick={() => setBackend("ascend")}>vLLM-Ascend</button>
     </div>
     <div className="specdec-intuition" aria-live="polite">
-      {backend === "gpu" ? <><h3>通用调度与 GPU 执行实现</h3><p>核心配置选择 method、草稿模型和最大草稿长度。当前 main 的 GPU speculator 实现在 worker/gpu/spec_decode 中，包含 MTP、EAGLE、DFlash、DSpark 等。Adaptive Verification 根据逐请求接受估计和实测形状成本决定验证预算，Dynamic SD 则可按批大小配置 K；两者不是同一个控制层。</p><a href={coreSource + "vllm/v1/worker/gpu/spec_decode/speculator.py"} target="_blank" rel="noreferrer">Speculator 接口 ↗</a></> : <><h3>复用引擎协议，适配昇腾执行</h3><p>Ascend Model Runner V2 通过 init_speculator 将上游草稿类映射为对应 NPU 实现，部分通用方法复用上游。NPU runner 组织实际 query 行和注意力元数据，并通过 rejection sampler 取得采样与拒绝计数。ACL Graph、设备长度、后端和状态布局决定实际运行成本，不能把 GPU 支持矩阵直接套到 NPU 上。</p><a href={ascendSource + "vllm_ascend/worker/v2/spec_decode/__init__.py"} target="_blank" rel="noreferrer">Ascend Speculator 映射 ↗</a>{" · "}<a href={ascendSource + "vllm_ascend/worker/v2/model_runner.py"} target="_blank" rel="noreferrer">Ascend Model Runner ↗</a></>}
+      {backend === "gpu" ? <><h3>通用调度与 GPU 执行实现</h3><p>核心配置选择 method、草稿模型和最大草稿长度。上述源码版本中的 GPU speculator 实现在 worker/gpu/spec_decode 中，包含 MTP、EAGLE、DFlash、DSpark 等。Adaptive Verification 根据逐请求接受估计和实测形状成本决定验证预算，Dynamic SD 则可按批大小配置 K；两者不是同一个控制层。</p><a href={coreSource + "vllm/v1/worker/gpu/spec_decode/speculator.py"} target="_blank" rel="noreferrer">Speculator 接口 ↗</a></> : <><h3>复用引擎协议，适配昇腾执行</h3><p>Ascend Model Runner V2 通过 init_speculator 将上游草稿类映射为对应 NPU 实现，部分通用方法复用上游。NPU runner 组织实际 query 行和注意力元数据，并通过 rejection sampler 取得采样与拒绝计数。ACL Graph、设备长度、后端和状态布局决定实际运行成本，不能把 GPU 支持矩阵直接套到 NPU 上。</p><a href={ascendSource + "vllm_ascend/worker/v2/spec_decode/__init__.py"} target="_blank" rel="noreferrer">Ascend Speculator 映射 ↗</a>{" · "}<a href={ascendSource + "vllm_ascend/worker/v2/model_runner.py"} target="_blank" rel="noreferrer">Ascend Model Runner ↗</a></>}
     </div>
     <h3>同样的 K，为什么在线服务的收益不同？</h3>
     <div className="specdec-mech-presets" role="group" aria-label="选择服务负载">
@@ -243,7 +243,7 @@ export default function SpecDecGuide({ topic }: { topic: Topic }) {
       <h2 id="specdec-research-heading">从零开始，如何阅读本专题？</h2>
       <p>上面的执行过程引出四类优化问题。每类方法改变不同的计算、状态或调度环节；同一系统可能同时包含多个机制。</p>
       <div className="specdec-mech-directions">{directions.map(item=><article key={item.chapter}><h3>{item.title}</h3><strong>{item.question}</strong><p>{item.text}</p><p className="specdec-mech-methods">{item.methods}</p>{hrefs ? <a href={hrefs.html+"#section-"+item.chapter} target="_blank" rel="noreferrer">阅读综述第 {item.chapter} 章 ↗</a> : <Link to={{search:"view=paper"}}>阅读综述 →</Link>}</article>)}</div>
-      <div className="specdec-mech-reading"><Link to={{search:"view=analysis"}}>进入专题剖析 →</Link><Link to={{search:"view=paper"}}>学术综述（历史资产）</Link><Link to={{search:"view=report"}}>社区报告档案</Link></div>
+      <div className="specdec-mech-reading"><Link to={{search:"view=analysis"}}>进入专题剖析 →</Link><Link to={{search:"view=paper"}}>学术综述</Link><Link to={{search:"view=report"}}>社区报告档案</Link></div>
     </section>
     <footer className="specdec-mech-sources"><strong>官方文档、源码与开源项目</strong>{official.map(item=><a key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.name} ↗</a>)}</footer>
   </article>;
