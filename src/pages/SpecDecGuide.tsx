@@ -6,15 +6,41 @@ import { candidates, roundExample, estimateRound } from "./specdec-mechanism";
 import "./specdec.css";
 import "./specdec-mechanism.css";
 
+const coreSource = "https://github.com/vllm-project/vllm/blob/24bf1ef10180c6c773ac67ef722877e0f0b4ab22/";
+const ascendSource = "https://github.com/vllm-project/vllm-ascend/blob/518e373bc375500675e0568eb091495e28eb0ac3/";
 const official = [
-  { name: "经典推测采样论文", url: "https://proceedings.mlr.press/v202/leviathan23a.html" },
-  { name: "vLLM · Speculative Decoding", url: "https://docs.vllm.ai/en/latest/features/spec_decode/" },
-  { name: "vLLM · V1 草稿与验证源码", url: "https://github.com/vllm-project/vllm/tree/main/vllm/v1/spec_decode" },
-  { name: "vLLM Ascend · Speculative Decoding", url: "https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/user_guide/feature_guide/speculative_decoding.md" },
-  { name: "SGLang · Adaptive Speculative Decoding", url: "https://github.com/sgl-project/sglang/blob/main/docs/docs/advanced_features/adaptive_speculative_decoding.mdx" },
+  { name: "经典推测采样论文（ICML 2023）", url: "https://proceedings.mlr.press/v202/leviathan23a.html" },
+  { name: "vLLM · Speculative Decoding 使用指南", url: coreSource + "docs/features/speculative_decoding/README.md" },
+  { name: "vLLM · Dynamic Speculative Decoding", url: coreSource + "docs/features/speculative_decoding/dynamic_speculative_decoding.md" },
+  { name: "vLLM · Adaptive Verification", url: coreSource + "docs/features/speculative_decoding/adaptive_verification.md" },
+  { name: "vLLM · Acceptance Metrics", url: coreSource + "docs/features/speculative_decoding/acceptance_metrics.md" },
+  { name: "vLLM Ascend · Speculative Decoding 使用指南", url: ascendSource + "docs/source/user_guide/feature_guide/speculative_decoding.md" },
+  { name: "vLLM Ascend · Graph Mode", url: ascendSource + "docs/source/user_guide/feature_guide/graph_mode.md" },
+  { name: "vLLM · Speculators 草稿训练与部署", url: "https://github.com/vllm-project/speculators" },
   { name: "DFlash · 论文、模型与实现", url: "https://github.com/z-lab/dflash" },
-  { name: "vLLM · Speculators 草稿训练", url: "https://github.com/vllm-project/speculators" },
 ] as const;
+
+function StartHere() {
+  const [mode, setMode] = useState<"ar" | "spec">("ar");
+  return <section className="specdec-mech-section" aria-labelledby="specdec-start">
+    <p className="specdec-guide-eyebrow">01 · 从普通解码出发</p>
+    <h2 id="specdec-start">为什么大模型不能一次写完整句话？</h2>
+    <p>大模型先把输入文本切成 token（词元），在 Prefill 阶段读取提示并建立上下文状态，再进入 Decode 阶段生成回答。普通自回归解码每次运行目标模型（Target），得到下一个 token 的概率分布，选出一个 token 后才能确定下一轮的输入。</p>
+    <p>例如已有“今天”，模型必须先确定“天气”，才能计算“今天 天气”之后的下一个词元。下面把词语当作示意 token；实际切词由 tokenizer 决定。</p>
+    <div className="specdec-mech-presets" role="group" aria-label="选择生成方式">
+      <button type="button" aria-pressed={mode === "ar"} onClick={() => setMode("ar")}>普通解码</button>
+      <button type="button" aria-pressed={mode === "spec"} onClick={() => setMode("spec")}>推测解码</button>
+    </div>
+    <div className="specdec-intuition" aria-live="polite">
+      <div className="specdec-mech-chain">{(mode === "ar" ? ["Target → 天气", "Target → 很", "Target → 好"] : ["Draft → 天气 / 很", "Target → 一起检查", "提交 → 天气 / 很 / 好"]).map((step, i) => <div className="specdec-mech-unit" key={step}><small>阶段 {i+1}</small><strong>{step}</strong></div>)}</div>
+      <p>{mode === "ar" ? "三次昂贵的 Target 前向，每次只能确定一个新 token。" : "示例中两个候选都通过验证，Target 一次前向确认候选并给出额外 token。草稿不准时，仍由 Target 决定输出。"}</p>
+    </div>
+    <h3>为什么值得先猜，再验证？</h3>
+    <p>低并发 Decode 常常受模型权重读取和设备带宽限制：每次只处理少量 token，却需要访问大量权重。若一次 Target 前向能处理多个已知候选位置，就可能复用权重读取并利用空闲计算资源。草稿模型、模型自带预测头或历史检索提供便宜的候选，Target 仍负责最终判断。</p>
+    <p><strong>推测解码（Speculative Decoding）用额外的候选计算，换取更少的串行 Target 前向。</strong> 它不是跳过目标模型，也不是让未经验证的草稿直接成为答案。</p>
+  </section>;
+}
+
 
 const directions = [
   { title: "草稿生成优化", question: "如何更快地生成更可靠的候选？", text: "对齐训练、并行草稿、自推测与检索分别改变候选质量、计算依赖或信息来源。", methods: "EAGLE-3 · DFlash · DSpark · LayerSkip · REST", chapter: 3 },
@@ -29,8 +55,8 @@ function RoundDemo() {
   const stateLabels = { accepted: "接受", rejected: "首次拒绝", discarded: "后缀丢弃" };
   const retained = ["x", ...round.retained].join(" ");
   return <section className="specdec-mech-round" aria-labelledby="specdec-round-heading">
-    <h2 id="specdec-round-heading">一次 Target 前向，能确认几个 token？</h2>
-    <p>普通解码确定一个 token 后，才能构造下一次目标模型输入。推测解码先生成候选，再利用一次目标前向计算多个候选前缀下的条件分布。以已计算前缀 x 和三个草稿 token 为例。</p>
+    <p className="specdec-guide-eyebrow">02 · 一轮推测如何执行</p><h2 id="specdec-round-heading">一次 Target 前向，能确认几个 token？</h2>
+    <p>普通解码确定一个 token 后，才能构造下一次目标模型输入。推测解码先生成候选，再利用一次目标前向计算多个候选前缀下的条件分布。以已计算前缀 x 和三个草稿 token 为例。</p><p>Draft 已经给出 a、b、c，Target 就能在同一次前向中利用因果注意力同时评分这些候选位置：每个位置只能看见自己的前缀，不能偷看后续候选。评分得到的是多个条件分布，而非直接确认整段文本。下面切换接受结果，观察真正提交的 token。</p>
     <div className="specdec-mech-control">
       <span id="specdec-accept-label">本轮接受的草稿数</span>
       <div role="group" aria-labelledby="specdec-accept-label">
@@ -64,8 +90,14 @@ function RoundDemo() {
 
 function DraftStructures() {
   return <section className="specdec-mech-section" aria-labelledby="specdec-structure-heading">
-    <h2 id="specdec-structure-heading">草稿如何生成，候选如何组织？</h2>
+    <p className="specdec-guide-eyebrow">03 · 草稿的不同来源</p><h2 id="specdec-structure-heading">草稿如何生成，候选如何组织？</h2>
     <p>草稿来源和计算依赖是不同维度。检索可以复用文本，自推测可以复用目标模型的一部分计算；神经草稿还可以改变预测位置之间的依赖。</p>
+    <div className="specdec-mech-directions">
+      <article><h3>独立小模型</h3><p>用较便宜的语言模型预测，目标模型独立验证；需要额外权重与草稿 KV。</p></article>
+      <article><h3>目标模型辅助预测</h3><p>MTP 使用模型配套的预测模块；EAGLE-3 利用 Target 隐藏特征生成候选。两者都需匹配模型与草稿实现。</p></article>
+      <article><h3>历史检索</h3><p>N-gram、Suffix 从已有文本找匹配片段，无需额外神经草稿权重，效果取决于文本重复性。</p></article>
+    </div>
+    <h3>候选生成时，哪些计算需要串行？</h3>
     <div className="specdec-mech-structures">
       <figure><figcaption><strong>自回归草稿</strong><span>每步使用前序预测</span></figcaption><div className="specdec-mech-chain">{candidates.map((v,i) => <div key={v} className="specdec-mech-unit"><small>前向 {i+1}</small><strong>{v}</strong></div>)}</div><p>传统小模型草稿、EAGLE 类逐步预测。</p></figure>
       <figure><figcaption><strong>并行块草稿</strong><span>共享一次草稿主干前向</span></figcaption><div className="specdec-mech-backbone">并行主干</div><div className="specdec-mech-branches">{candidates.map(v => <b key={v}>{v}</b>)}</div><p>DFlash 等在同一块内并行预测多个位置。</p></figure>
@@ -86,7 +118,7 @@ function CostDemo() {
   const cost = estimateRound(k,alpha,extra);
   const barMax = Math.max(cost.expectedOutput,cost.roundTime);
   return <section className="specdec-mech-section" aria-labelledby="specdec-cost-heading">
-    <h2 id="specdec-cost-heading">接受更多，就一定更快吗？</h2>
+    <p className="specdec-guide-eyebrow">04 · 收益与边界</p><h2 id="specdec-cost-heading">接受更多，就一定更快吗？</h2>
     <p>加速取决于每轮有效输出与总耗时的比值。调节草稿长度、条件接受概率和额外验证成本，比较同等期望生成进度所需的时间。</p>
     <div className="specdec-mech-cost">
       <div className="specdec-mech-sliders">
@@ -111,18 +143,53 @@ function CostDemo() {
   </section>;
 }
 
+function RuntimeGuide() {
+  const [backend, setBackend] = useState<"gpu" | "ascend">("gpu");
+  const [load, setLoad] = useState<"small" | "large">("small");
+  const stages = [
+    { title: "Scheduler · 调度本轮工作", text: "从运行中请求收集未计算 token 与已有草稿，按 token 预算及 KV 容量安排验证位置；动态 K 可在这里随负载变化。", href: coreSource + "vllm/v1/core/sched/scheduler.py#L1027-L1044" },
+    { title: "Model Runner · 目标前向", text: "把不同请求的 token、位置与 cache 映射组织成批次，选择注意力后端与执行形状，执行 Target 并取得候选位置的 logits。", href: coreSource + "vllm/v1/worker/gpu/model_runner.py#L1865" },
+    { title: "Rejection Sampler · 验证与纠正", text: "根据配置的验证规则及采样参数确定接受前缀和修正/额外 token。未接受的后缀不能成为有效输出。", href: coreSource + "vllm/v1/worker/gpu/spec_decode/rejection_sampler.py" },
+    { title: "状态更新与 Speculator · 准备下一轮", text: "更新有效 token 数与请求状态，草稿模块根据已确认历史、目标特征或草稿自身状态产生下一轮候选，交回调度器；被拒绝位置不可污染有效 KV 或递推状态。", href: coreSource + "vllm/v1/worker/gpu/model_runner.py#L2422-L2468" },
+  ];
+  return <section className="specdec-mech-section" aria-labelledby="specdec-runtime">
+    <p className="specdec-guide-eyebrow">05 · 从算法走向真实 Serving</p>
+    <h2 id="specdec-runtime">vLLM 与 vLLM-Ascend 怎样运行投机解码？</h2>
+    <p>在线服务不只处理一个请求。Continuous Batching 会在每轮加入、推进或移除不同请求。草稿与验证构成循环，而不是独立运行的两个模型：通常本轮目标验证之后，才为下一轮准备新的候选。以下按当前 vLLM Model Runner V2 的典型执行路径说明，异步调度可改变阶段间的重叠方式。</p>
+    <ol className="specdec-runtime-flow">{stages.map((s,i) => <li key={s.title}><span className="specdec-guide-eyebrow">0{i+1}</span><h3>{s.title}</h3><p>{s.text}</p><a href={s.href} target="_blank" rel="noreferrer">查看源码 ↗</a></li>)}</ol>
+    <div className="specdec-mech-presets" role="group" aria-label="选择推理后端">
+      <button type="button" aria-pressed={backend === "gpu"} onClick={() => setBackend("gpu")}>vLLM</button>
+      <button type="button" aria-pressed={backend === "ascend"} onClick={() => setBackend("ascend")}>vLLM-Ascend</button>
+    </div>
+    <div className="specdec-intuition" aria-live="polite">
+      {backend === "gpu" ? <><h3>通用调度与 GPU 执行实现</h3><p>核心配置选择 method、草稿模型和最大草稿长度。当前 main 的 GPU speculator 实现在 worker/gpu/spec_decode 中，包含 MTP、EAGLE、DFlash、DSpark 等。Adaptive Verification 根据逐请求接受估计和实测形状成本决定验证预算，Dynamic SD 则可按批大小配置 K；两者不是同一个控制层。</p><a href={coreSource + "vllm/v1/worker/gpu/spec_decode/speculator.py"} target="_blank" rel="noreferrer">Speculator 接口 ↗</a></> : <><h3>复用引擎协议，适配昇腾执行</h3><p>Ascend Model Runner V2 通过 init_speculator 将上游草稿类映射为对应 NPU 实现，部分通用方法复用上游。NPU runner 组织实际 query 行和注意力元数据，并通过 rejection sampler 取得采样与拒绝计数。ACL Graph、设备长度、后端和状态布局决定实际运行成本，不能把 GPU 支持矩阵直接套到 NPU 上。</p><a href={ascendSource + "vllm_ascend/worker/v2/spec_decode/__init__.py"} target="_blank" rel="noreferrer">Ascend Speculator 映射 ↗</a>{" · "}<a href={ascendSource + "vllm_ascend/worker/v2/model_runner.py"} target="_blank" rel="noreferrer">Ascend Model Runner ↗</a></>}
+    </div>
+    <h3>同样的 K，为什么在线服务的收益不同？</h3>
+    <div className="specdec-mech-presets" role="group" aria-label="选择服务负载">
+      <button type="button" aria-pressed={load === "small"} onClick={() => setLoad("small")}>2 个请求</button>
+      <button type="button" aria-pressed={load === "large"} onClick={() => setLoad("large")}>64 个请求</button>
+    </div>
+    <div className="specdec-intuition" aria-live="polite"><strong>普通解码：{load === "small" ? 2 : 64} 行 · K=3 验证：{load === "small" ? 8 : 256} 行</strong><p>{load === "small" ? "短批次的额外候选可能利用原本空闲的计算资源，单请求延迟收益往往更明显。" : "额外验证行可能挤占正常请求的计算、通信与显存预算。即使接受概率没变，也可能降低整机吞吐，需要减少实际验证工作或关闭投机。"}</p><p className="specdec-mech-note">示意：每请求一个待计算 token，加三枚草稿；只计逻辑 query 行，实际后端可能额外填充或裁剪。</p></div>
+    <h3>怎样在自己的环境开启？</h3>
+    <pre className="specdec-runtime-code"><code>{'vllm serve <target-model> \\\n  --speculative-config \'{"method":"mtp","num_speculative_tokens":3}\''}</code></pre>
+    <p>这是支持原生 MTP 的模型配置示意，并非所有模型通用。独立草稿通常还需 model 参数；NPU 需要匹配 vLLM、vLLM-Ascend、CANN 及模型权重。先按下方官方文档确认兼容性，再对比相同模型与负载的普通解码、固定 K 和适用的动态策略，记录接受长度、ITL/TPOT、输出吞吐及显存。</p>
+  </section>;
+}
+
 export default function SpecDecGuide({ topic }: { topic: Topic }) {
   const hrefs = topic.academicPaper && academicPaperHrefs(topic.id, topic.academicPaper);
   return <article className="specdec-guide specdec-mechanism">
+    <StartHere/>
     <RoundDemo/>
     <DraftStructures/>
     <CostDemo/>
+    <RuntimeGuide/>
     <section className="specdec-mech-section" aria-labelledby="specdec-research-heading">
       <h2 id="specdec-research-heading">从零开始，如何阅读本专题？</h2>
       <p>上面的执行过程引出四类优化问题。每类方法改变不同的计算、状态或调度环节；同一系统可能同时包含多个机制。</p>
       <div className="specdec-mech-directions">{directions.map(item=><article key={item.chapter}><h3>{item.title}</h3><strong>{item.question}</strong><p>{item.text}</p><p className="specdec-mech-methods">{item.methods}</p>{hrefs ? <a href={hrefs.html+"#section-"+item.chapter} target="_blank" rel="noreferrer">阅读综述第 {item.chapter} 章 ↗</a> : <Link to={{search:"view=paper"}}>阅读综述 →</Link>}</article>)}</div>
       <div className="specdec-mech-reading"><Link to={{search:"view=paper"}}>阅读学术综述全文 →</Link><Link to={{search:"view=report"}}>跟踪动态报告 →</Link></div>
     </section>
-    <footer className="specdec-mech-sources"><strong>进一步阅读</strong><p>机制与性能模型依据本站综述第 2–6 章，交互数值为教学示意。实现支持以所用框架、模型及后端版本为准。</p>{official.map(item=><a key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.name} ↗</a>)}</footer>
+    <footer className="specdec-mech-sources"><strong>官方文档、源码与开源项目</strong><p>文档和源码定位固定到 2026-11-30 阅读的各自 main 快照，方便核查；两份 main 并不构成已验证兼容版本。交互数值为教学示意。</p>{official.map(item=><a key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.name} ↗</a>)}</footer>
   </article>;
 }
