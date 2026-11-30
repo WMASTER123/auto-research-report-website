@@ -81,13 +81,17 @@ describe("SpecDec novice-to-research reading contract", () => {
 
   it("exposes the new problem-driven preview and keeps archived routes", () => {
     const analysis = render("/topics/speculative-decoding?view=analysis");
-    for (const id of ["physical-budget","state-commit","history","distributed","critical-path"]) {
+    for (const id of ["physical-budget","state-commit","history","distributed","critical-path","profitability"]) {
       expect(analysis).toContain('id="sd-problem-'+id+'"');
     }
     expect(analysis).toContain("背景（痛点与场景）");
-    expect(analysis).toContain("现有工作局限");
+    expect(analysis).toContain("相关工作与现有局限");
     expect(analysis).toContain("研究机会");
     expect(analysis).toContain("github.com/vllm-project/vllm/pull/70191");
+    expect(analysis).toContain("Windowed-MTP");
+    expect(analysis).toContain("SPEED-Bench");
+    expect(analysis).toContain("github.com/sgl-project/sglang/pull/50966");
+    expect(analysis).toContain("github.com/sgl-project/sglang/pull/40001");
     expect(analysis).toContain("/group-mods/diffspec?view=compare");
     expect(analysis).toContain("view=paper");
     expect(analysis).toContain("view=report");
