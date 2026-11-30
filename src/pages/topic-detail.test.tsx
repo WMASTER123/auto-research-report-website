@@ -28,7 +28,7 @@ function expectLayout(html: string, active: string, count: number, current = "pa
 describe("technical topic details", () => {
   it.each(["", "/", "?view=guide", "?view=papers", "?view=report&week=2026-11-23", "?view=evidence&kind=paper", "?view=overview"])("keeps a withdrawn KV topic URL closed: %s", suffix => {
     const html = renderDetail("kv-cache" + suffix);
-    expect(html).toContain("该专题已撤下");
+    expect(html).toContain("没有找到该专题。");
     expect(html).toContain('href="/topics"');
     expect(html).not.toContain('class="kv-topic"');
     expect(html).not.toContain('id="kv-basics-process"');

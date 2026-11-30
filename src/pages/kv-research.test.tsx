@@ -35,10 +35,11 @@ const paper: ResearchEntry = {
 };
 
 describe("independent KV research library", () => {
-  it("keeps the withdrawn route closed without a daily catalog or topic index", () => {
+  it("uses the normal topic-index error state without a special withdrawal notice", () => {
     const html = render("/topics/kv-cache", "archive unavailable");
-    expect(html).toContain("该专题已撤下");
+    expect(html).toContain("暂无可用的专题索引。");
     expect(html).not.toContain('id="kv-basics-process"');
+    expect(html).not.toContain("该专题已撤下");
     expect(html).not.toContain("archive unavailable");
     const app = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/topics/kv-cache?view=guide"]}><DocxPreview /></MemoryRouter>,

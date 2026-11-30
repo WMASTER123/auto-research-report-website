@@ -98,7 +98,7 @@ describe("refactored website views", () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(kvHtml).toContain("该专题已撤下");
+    expect(kvHtml).toContain("没有找到该专题。");
     expect(kvHtml).toContain('href="/topics"');
     expect(kvHtml).not.toContain('id="kv-basics-process"');
 
