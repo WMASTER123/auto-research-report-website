@@ -6,22 +6,23 @@ import type { Topic } from "./TopicPages";
 import SpecDecGuide from "./SpecDecGuide";
 import TopicAcademicPaper from "./TopicAcademicPaper";
 import SpecDecCommunity from "./SpecDecCommunity";
+import SpecDecAnalysis from "./SpecDecAnalysis";
+import { specDecProblems } from "./specdec-analysis";
 
 const title = "Speculative Decoding";
 const path = "/topics/speculative-decoding";
 const sections = [
   { id: "guide", label: "机制模型", search: "" },
-  { id: "paper", label: "综述", search: "view=paper" },
-  { id: "report", label: "动态报告", search: "view=report" },
+  { id: "analysis", label: "专题剖析", search: "view=analysis" },
 ] as const;
 
 export function SpecDecTopicCard({ topic }: { topic: Topic }) {
   return (
     <TopicDirectoryCard
       title={title}
-      description="候选生成、并行验证、状态正确性与动态 Serving 的系统优化。"
+      description="从推测解码机制与真实运行时出发，剖析动态预算、Hybrid 状态、长上下文与多卡 Serving 的研究问题。"
       path={path}
-      summary={`${topic.entries.length} 条社区 PR 线索`}
+      summary={`${specDecProblems.length} 个研究问题 · ${topic.entries.length} 条社区 PR 线索`}
       repositories={topic.counts.byRepository}
       sections={sections}
     />
@@ -33,7 +34,7 @@ export default function SpecDecTopic({ topic }: { topic: Topic }) {
   const view = query.get("view");
   const part = query.get("part");
   const reportView = view === "evidence" || view === "report" || (!view && (query.has("read") || part?.startsWith("survey-")));
-  const section = view === "paper" ? "paper" : reportView ? "report" : "guide";
+  const section = view === "analysis" ? "analysis" : view === "paper" ? "paper" : reportView ? "report" : "guide";
   useEffect(() => { if (!part) window.scrollTo(0, 0); }, [section]);
 
   return <TopicDetailLayout
@@ -48,6 +49,7 @@ export default function SpecDecTopic({ topic }: { topic: Topic }) {
     }))}
   >
     {section === "guide" && <SpecDecGuide topic={topic} />}
+    {section === "analysis" && <SpecDecAnalysis /> }
     {section === "paper" && (topic.academicPaper
       ? <TopicAcademicPaper key={topic.academicPaper.version} topic={topic} paper={topic.academicPaper} embedded />
       : <p role="status">综述全文准备中。</p>)}
