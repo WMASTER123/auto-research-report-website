@@ -34,7 +34,7 @@ export default function SpecDecAnalysis() {
   const term = query.trim().toLowerCase();
   const rows = specDecProblems.map(problem => {
     const context = [problem.title,problem.background,problem.limitations,problem.opportunity].join(" ").toLowerCase();
-    const evidence = problem.evidence.filter(card => (kind==="all" || card.kind===kind) && (!term || context.includes(term) || [card.title,card.summary,card.detail].join(" ").toLowerCase().includes(term)));
+    const evidence = problem.evidence.filter(card => (kind==="all" || card.kind===kind) && (!term || context.includes(term) || [card.title,card.summary,card.problem,card.method,card.outcome,card.locator].join(" ").toLowerCase().includes(term)));
     return {problem,evidence};
   }).filter(row=>row.evidence.length>0);
   const cards = specDecProblems.flatMap(p=>p.evidence);
@@ -55,7 +55,7 @@ export default function SpecDecAnalysis() {
       <h2><span>{String(specDecProblems.indexOf(problem)+1).padStart(2,"0")}</span> {problem.title}</h2>
       <div className="sd-analysis-gap">{([["背景（痛点与场景）",problem.background],["相关工作与现有局限",problem.limitations],["研究机会",problem.opportunity]] as const).map(([title,body],i)=><div key={title}><p className="specdec-guide-eyebrow">0{i+1}</p><h3>{title}</h3>{body.split("\n\n").map((paragraph,index)=><p key={index}>{referencedParagraph(paragraph,problem.evidence)}</p>)}</div>)}</div>
       {problem.id==="history"&&<p><Link to="/group-mods/diffspec?view=compare">相关组内 MOD：DiffSpec ↗</Link></p>}
-      {(["paper","pr"] as const).map(k=>{const group=evidence.filter(c=>c.kind===k);return group.length>0&&<div key={k} className="sd-analysis-evidence"><h3>{k==="paper"?"相关论文":"社区工程 PR"}</h3><div className="sd-analysis-cards">{group.map(card=><details key={card.href}><summary><span className="sd-card-kind">{card.kind==="paper"?"论文":card.status}</span><strong>{card.title}</strong><span>{card.summary}</span></summary><div className="sd-card-detail"><p>{card.detail}</p><a href={card.href} target="_blank" rel="noreferrer">查看原始来源 ↗</a></div></details>)}</div></div>})}
+      {(["paper","pr"] as const).map(k=>{const group=evidence.filter(c=>c.kind===k);return group.length>0&&<div key={k} className="sd-analysis-evidence"><h3>{k==="paper"?"相关论文":"社区工程 PR"}</h3><div className="sd-analysis-cards">{group.map(card=><details key={card.href}><summary><span className="sd-card-kind">{card.kind==="paper"?"论文":card.status}</span><strong>{card.title}</strong><span>{card.summary}</span></summary><div className="sd-card-detail">{([["问题",card.problem],["优化方法",card.method],["收益与边界",card.outcome]] as const).map(([label,body])=><section key={label}><h4>{label}</h4><p>{body}</p></section>)}<footer><span>{card.locator}</span><a href={card.href} target="_blank" rel="noreferrer">查看原始来源 ↗</a></footer></div></details>)}</div></div>})}
     </section>)}
     <footer className="sd-analysis-archive"><Link to={{search:"view=paper"}}>学术综述（历史资产）</Link><Link to={{search:"view=report"}}>社区报告档案</Link></footer>
   </article>;
