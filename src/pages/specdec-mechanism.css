@@ -122,3 +122,20 @@
 .specdec-intro-token,.specdec-intro-tokens b{display:inline-flex;justify-content:center;min-width:2rem;padding:.25rem .45rem;font-size:.84rem;border-radius:var(--radius-sm);border:1px solid var(--border-accent);background:var(--bg-surface)}
 .specdec-intro-tokens{display:flex;flex-wrap:wrap;justify-content:center;gap:.25rem}
 @media(max-width:540px){.specdec-intro-track{grid-template-columns:minmax(0,1fr);gap:.9rem}.specdec-intro-step+.specdec-intro-step::before{display:none}.specdec-intro-operation{min-height:3rem}.specdec-intro-figure figcaption{flex-wrap:wrap}}
+
+/* Reading hierarchy and logical/rectangular batch comparison. */
+.specdec-guide-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:1rem}
+.specdec-guide-steps button{text-align:left;border:1px solid var(--border-default);background:var(--bg-surface);color:var(--ink-primary);border-radius:var(--radius-sm);padding:.55rem .65rem;font-size:.82rem}
+.specdec-guide-steps button strong{color:var(--brand-primary);margin-right:.3rem}
+.specdec-mechanism h2[id],.specdec-batch-demo h3[id]{scroll-margin-top:5rem}
+.specdec-mech-state-details{padding:.3rem 0}
+.specdec-mech-state-details summary{color:#d5e8dc}
+.specdec-batch-demo{margin:1.3rem 0;padding:.85rem;border:1px solid var(--border-default);border-radius:var(--radius-md)}
+.specdec-batch-rows{display:grid;gap:.4rem;margin:1rem 0}
+.specdec-batch-row{display:grid;grid-template-columns:minmax(3rem,1.1fr) repeat(4,minmax(0,1fr)) minmax(2.5rem,.7fr);gap:.35rem;align-items:center}
+.specdec-batch-row>span,.specdec-batch-row small{font-size:.78rem}
+.specdec-batch-row b{border:1px solid var(--border-default);border-radius:var(--radius-sm);text-align:center;padding:.3rem;min-width:0;font-size:.85rem}
+.specdec-batch-row b[data-kind=anchor]{background:var(--bg-surface)}
+.specdec-batch-row b[data-kind=draft]{background:var(--brand-soft);border-color:var(--border-accent);color:var(--brand-primary)}
+.specdec-batch-row b[data-kind=padding]{border-style:dashed;color:var(--ink-secondary);font-weight:400}
+@media(max-width:540px){.specdec-guide-steps{grid-template-columns:minmax(0,1fr)}}

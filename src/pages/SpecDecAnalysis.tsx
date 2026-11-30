@@ -56,12 +56,12 @@ function referencedParagraph(body: string, cards: SpecDecEvidence[]): ReactNode[
 }
 
 function EvidenceMeta({ card }: { card: SpecDecEvidence }) {
-  return <div className="sd-card-meta">
+  return <span className="sd-card-meta">
     <span>{card.kind === "paper" ? "论文" : "工程 PR"}</span>
     {card.venue && <span>{card.venue}</span>}
     {card.readDepth && <span>{card.readDepth}</span>}
     {card.status && <span data-status={card.status}>{card.status}</span>}
-  </div>;
+  </span>;
 }
 
 function EvidenceDialog({ entry, scope, setScope, previous, next, onSelect, onClose }: {

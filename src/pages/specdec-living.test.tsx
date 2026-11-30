@@ -6,6 +6,9 @@ import reviewedSurvey from "../../topics/speculative-decoding/survey.json";
 import TopicPages, { type Topic, type TopicIndex } from "./TopicPages";
 import TopicResearchReport from "./TopicResearchReport";
 import { validatedSurvey, readingSurvey } from "./topic-survey";
+import { specDecProblems, specDecBaselineSources } from "./specdec-analysis";
+import { specDecEvidence } from "./specdec-evidence";
+import { filterSpecDecProblems, findSpecDecEntry } from "./SpecDecAnalysis";
 
 const index = actualIndex as unknown as TopicIndex;
 const spec = index.topics.find(item => item.id === "speculative-decoding") as Topic;
@@ -76,21 +79,29 @@ describe("SpecDec novice-to-research reading contract", () => {
     expect(guide).toContain("vllm/v1/worker/gpu/spec_decode/rejection_sampler.py");
     expect(guide).toContain("vLLM Ascend · Speculative Decoding 使用指南");
     expect(guide).toContain("adaptive_verification.md");
+    expect(guide).toContain("机制模型分步导读");
+    expect(guide).toContain("逻辑候选不等于物理执行形状");
+    expect(guide).toContain('id="specdec-draft-cost"');
     expect(guide).toContain("普通解码：2");
   });
 
   it("exposes the new problem-driven preview and keeps archived routes", () => {
     const analysis = render("/topics/speculative-decoding?view=analysis");
-    for (const id of ["physical-budget","state-commit","history","distributed","critical-path","profitability"]) {
+    for (const id of ["physical-budget","state-commit","history","distributed","critical-path","profitability","tree-verification","draft-alignment"]) {
       expect(analysis).toContain('id="sd-problem-'+id+'"');
     }
     expect(analysis).toContain("背景（痛点与场景）");
     expect(analysis).toContain("相关工作与现有局限");
     expect(analysis).toContain("研究机会");
-    expect(analysis).toContain("优化方法");
-    expect(analysis).toContain("收益与边界");
-    expect(analysis).toContain("188.62");
-    expect(analysis).toContain("176.34");
+    const detail = render("/topics/speculative-decoding?view=analysis&problem=critical-path&card=vllm-ascend%2323657");
+    expect(detail).toContain("优化方法");
+    expect(detail).toContain("收益与边界");
+    expect(detail).toContain("188.62");
+    expect(detail).toContain('class="sd-evidence-dialog"');
+    const evict = render("/topics/speculative-decoding?view=analysis&problem=distributed&card=paper%3AEVICT");
+    expect(evict).toContain("176.34");
+    expect(evict).toContain("分布式投机的通信契约与专家负载协调");
+    expect(analysis).toContain("官方实现与工程基线");
     expect(analysis).toContain("github.com/vllm-project/vllm/pull/70191");
     expect(analysis).toContain("Windowed-MTP");
     expect(analysis).toContain("SPEED-Bench");
@@ -100,6 +111,27 @@ describe("SpecDec novice-to-research reading contract", () => {
     expect(analysis).toContain("view=paper");
     expect(analysis).toContain("view=report");
     expect(render("/topics/speculative-decoding")).toContain("view=analysis");
+  });
+
+  it("keeps canonical IDs, evidence links and source boundaries consistent", () => {
+    const all = specDecProblems.flatMap(problem => problem.evidence);
+    const ids = new Set(all.map(card => card.id));
+    expect(ids.size).toBe(Object.keys(specDecEvidence).length);
+    for (const problem of specDecProblems) {
+      expect(new Set(problem.evidence.map(card => card.id)).size).toBe(problem.evidence.length);
+      expect(specDecBaselineSources[problem.id]?.length).toBeGreaterThan(0);
+    }
+    for (const card of all) {
+      expect(card.id).toBeTruthy();
+      expect(card.href).toMatch(/^https:\/\//);
+      expect(card.problem && card.method && card.outcome && card.locator).toBeTruthy();
+    }
+    expect(findSpecDecEntry("distributed","paper:HybridSpec")?.problem.id).toBe("distributed");
+    expect(findSpecDecEntry("invalid","paper:HybridSpec")?.card.title).toBe("HybridSpec");
+    expect(findSpecDecEntry(null,"missing")).toBeUndefined();
+    expect(filterSpecDecProblems("pr","23324 MegaTree").flatMap(row=>row.evidence).every(card=>card.kind==="pr")).toBe(true);
+    expect(filterSpecDecProblems("paper","JetSpec").flatMap(row=>row.evidence).some(card=>card.id==="paper:JetSpec")).toBe(true);
+    expect(filterSpecDecProblems("all","nonexistent-xyz987")).toHaveLength(0);
   });
 
   it("preserves the historical eight-chapter reader", () => {

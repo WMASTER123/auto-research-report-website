@@ -8,6 +8,7 @@ import TopicAcademicPaper from "./TopicAcademicPaper";
 import SpecDecCommunity from "./SpecDecCommunity";
 import SpecDecAnalysis from "./SpecDecAnalysis";
 import { specDecProblems } from "./specdec-analysis";
+import { specDecEvidence } from "./specdec-evidence";
 
 const title = "Speculative Decoding";
 const path = "/topics/speculative-decoding";
@@ -20,9 +21,10 @@ export function SpecDecTopicCard({ topic }: { topic: Topic }) {
   return (
     <TopicDirectoryCard
       title={title}
-      description="从推测解码机制与真实运行时出发，剖析动态预算、Hybrid 状态、长上下文与多卡 Serving 的研究问题。"
+      description="从推测解码机制与真实运行时出发，剖析动态预算、合法状态、长历史、多卡 Serving、候选几何及草稿协同设计。"
       path={path}
-      summary={`${specDecProblems.length} 个研究问题 · ${topic.entries.length} 条社区 PR 线索`}
+      summary={`${specDecProblems.length} 个研究问题 · ${Object.values(specDecEvidence).filter(card=>card.kind==="pr").length} 条精读 PR`}
+      detail={`${Object.values(specDecEvidence).filter(card=>card.kind==="paper").length} 篇论文 · ${topic.entries.length} 条历史社区 PR 线索`}
       repositories={topic.counts.byRepository}
       sections={sections}
     />
@@ -35,7 +37,8 @@ export default function SpecDecTopic({ topic }: { topic: Topic }) {
   const part = query.get("part");
   const reportView = view === "evidence" || view === "report" || (!view && (query.has("read") || part?.startsWith("survey-")));
   const section = view === "analysis" ? "analysis" : view === "paper" ? "paper" : reportView ? "report" : "guide";
-  useEffect(() => { if (!part) window.scrollTo(0, 0); }, [section]);
+  const hasAnalysisTarget = section === "analysis" && Boolean(query.get("problem") || query.get("card"));
+  useEffect(() => { if (!part && !hasAnalysisTarget) window.scrollTo(0, 0); }, [section, part, hasAnalysisTarget]);
 
   return <TopicDetailLayout
     className="specdec-topic"
