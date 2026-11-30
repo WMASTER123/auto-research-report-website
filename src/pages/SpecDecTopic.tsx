@@ -45,7 +45,7 @@ export default function SpecDecTopic({ topic }: { topic: Topic }) {
     sections={sections.map(({ id, label, search }) => ({
       label,
       to: { pathname: path, search },
-      current: section === id ? "page" : undefined,
+      current: (section === "guide" ? id === "guide" : id === "analysis") ? "page" : undefined,
     }))}
   >
     {section === "guide" && <SpecDecGuide topic={topic} />}
