@@ -87,6 +87,10 @@ describe("SpecDec novice-to-research reading contract", () => {
     expect(analysis).toContain("背景（痛点与场景）");
     expect(analysis).toContain("相关工作与现有局限");
     expect(analysis).toContain("研究机会");
+    expect(analysis).toContain("优化方法");
+    expect(analysis).toContain("收益与边界");
+    expect(analysis).toContain("188.62");
+    expect(analysis).toContain("176.34");
     expect(analysis).toContain("github.com/vllm-project/vllm/pull/70191");
     expect(analysis).toContain("Windowed-MTP");
     expect(analysis).toContain("SPEED-Bench");
