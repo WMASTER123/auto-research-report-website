@@ -47,3 +47,11 @@
 .sd-analysis-problem>h2{padding-bottom:.75rem;border-bottom:1px solid var(--border-default)}
 .sd-analysis-evidence>h3{margin-bottom:.75rem}
 @media(max-width:540px){.sd-analysis-gap>div>p:not(.specdec-guide-eyebrow){font-size:.9rem;line-height:1.8}}
+
+/* Evidence cards: concise three-part technical reading, independent of research prose. */
+.sd-card-detail{padding:1rem}
+.sd-card-detail>section+section{border-top:1px solid var(--border-default);margin-top:.8rem;padding-top:.8rem}
+.sd-card-detail h4{font-size:.86rem;line-height:1.5;margin:0 0 .35rem;color:var(--brand-primary)}
+.sd-card-detail>section p{font-size:.86rem;line-height:1.8;margin:0;overflow-wrap:anywhere}
+.sd-card-detail footer{display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;margin-top:1rem;border-top:1px solid var(--border-default);padding-top:.65rem}
+.sd-card-detail footer span{font-size:.72rem;color:var(--ink-secondary);overflow-wrap:anywhere}
