@@ -188,7 +188,7 @@ export default function SpecDecGuide({ topic }: { topic: Topic }) {
       <h2 id="specdec-research-heading">从零开始，如何阅读本专题？</h2>
       <p>上面的执行过程引出四类优化问题。每类方法改变不同的计算、状态或调度环节；同一系统可能同时包含多个机制。</p>
       <div className="specdec-mech-directions">{directions.map(item=><article key={item.chapter}><h3>{item.title}</h3><strong>{item.question}</strong><p>{item.text}</p><p className="specdec-mech-methods">{item.methods}</p>{hrefs ? <a href={hrefs.html+"#section-"+item.chapter} target="_blank" rel="noreferrer">阅读综述第 {item.chapter} 章 ↗</a> : <Link to={{search:"view=paper"}}>阅读综述 →</Link>}</article>)}</div>
-      <div className="specdec-mech-reading"><Link to={{search:"view=paper"}}>阅读学术综述全文 →</Link><Link to={{search:"view=report"}}>跟踪动态报告 →</Link></div>
+      <div className="specdec-mech-reading"><Link to={{search:"view=analysis"}}>进入专题剖析 →</Link><Link to={{search:"view=paper"}}>学术综述（历史资产）</Link><Link to={{search:"view=report"}}>社区报告档案</Link></div>
     </section>
     <footer className="specdec-mech-sources"><strong>官方文档、源码与开源项目</strong><p>文档和源码定位固定到 2026-11-30 阅读的各自 main 快照，方便核查；两份 main 并不构成已验证兼容版本。交互数值为教学示意。</p>{official.map(item=><a key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.name} ↗</a>)}</footer>
   </article>;
