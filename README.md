@@ -220,7 +220,7 @@ npm run build
 
 ## 技术专题
 
-导航「技术专题」读取 `public/word-reports/topics.json`。ACL Graph 技术专题提供导引（默认入口）、综述（`?view=paper`，含同版 PDF、HTML、LaTeX、BibTeX、Markdown 与源码 ZIP）和动态报告（`?view=report`）。动态报告可展开 PR 趋势、可筛选的 PR 索引、具体分析和版本记录。旧 `?view=evidence` 链接转到动态报告的 PR 与趋势，旧取材附录链接继续定位到 PR 索引。KV Cache 和推测解码沿用原有 PR 索引、筛选与日报回溯入口。
+导航「技术专题」读取 `public/word-reports/topics.json`。ACL Graph 技术专题提供导引（默认入口）、综述（`?view=paper`，含同版 PDF、HTML、LaTeX、BibTeX、Markdown 与源码 ZIP）和动态报告（`?view=report`）。动态报告可展开 PR 趋势、可筛选的 PR 索引、具体分析和版本记录。旧 `?view=evidence` 链接转到动态报告的 PR 与趋势，旧取材附录链接继续定位到 PR 索引。KV Cache 专题已撤下公开页面和导航，旧地址沿用普通未找到专题处理；推测解码保留其专题入口。
 
 技术专题从后端独立构建。取材复用此仓库的日报归档，论文及原始 PR 核验进入专题研究稿。后端 `build-topic-reports` 写入冻结的 `topic-reports/<id>/<version>/`，然后更新 `topics.json`。上游使用 `topics/README.md` 中的命令构建；站点提交索引及新增版本目录后，现有 Pages 构建即可发布。发布前执行 `python -X utf8 -m unittest discover -s scripts`、`npm test` 和 `npm run build`，覆盖索引、历史链、资产 SHA-256 及页面路由。
 
@@ -297,6 +297,6 @@ npm run build:community-corpus -- --out .qa/mod-community/corpus-v1
 npm run screen:mod-prs -- --corpus .qa/mod-community/corpus-v1 --out .qa/mod-community/screening-v1
 ```
 
-索引使用 catalog 指定的当前日报与 `data/group-research/corpus-sources.json` 锁定的在用专题；日报主条目、正文引用和专题补充保留各自身份。完整语料、输入哈希、候选及命中依据留在 `.qa`，不由浏览 MOD 的页面加载。`retrieval-profiles.json` 的规则只产生待核查线索；正式比较仍须双边来源审阅后写入 curation，再按既有导入流程生成新快照。
+索引使用 catalog 指定的当前日报与 `data/group-research/corpus-sources.json` 锁定的专题材料；日报主条目、正文引用和专题补充保留各自身份。`runtime` 仍严格核对公开页面的实际 JSON 导入及 glob；`retainedStaticJson` 单独列出仅供离线取材的保留 JSON，每份必须有明确适配器且不能同时列为运行时导入。撤下的 KV 页面不再加载，其六份既有内容仍按此清单供 MOD 取材。完整语料、输入哈希、候选及命中依据留在 `.qa`，不由浏览 MOD 的页面加载。`retrieval-profiles.json` 的规则只产生待核查线索；正式比较仍须双边来源审阅后写入 curation，再按既有导入流程生成新快照。
 
 公开快照仅增加材料范围摘要、每个 MOD 在该版本上的初筛与部分核查进度，以及编辑指定的核心 PR。初筛、原文核查、关系判断和实验验证分别记录；未召回或尚未核查不表示社区没有相关工作。旧快照继续可读，内容寻址文件不原地改写。

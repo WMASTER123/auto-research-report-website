@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "rulesVersion": "community-corpus/2",
-  "scope": "站内当前日报及实际专题路由消费的 PR 材料；离线重建，不抓取 GitHub，不改变首页统计。",
+  "scope": "站内当前日报、在用专题及显式保留的离线专题 PR 材料；离线重建，不抓取 GitHub，不改变首页统计。",
   "daily": {
     "catalog": "public/word-reports/catalog.json",
     "flowIndex": "public/word-reports/flow-index.json",
@@ -54,7 +54,7 @@
         "report.pendingEvidence",
         "report.evidenceDetails and cited report sections/taxonomy/gaps/bottleneckMigration/conclusions"
       ],
-      "boundary": "KV Cache is withdrawn; its frozen topics.json entry is not a published topic or current corpus source. ACL Graph uses three AclGraphAnalysis chunks and topics.json retains only its frozen archive. Speculative-decoding initial report remains reachable. Paper/documentation references never become PR identities."
+      "boundary": "KV Cache is withdrawn from public routes; its frozen topics.json entry is excluded and its compiled JSON materials are admitted only by retainedStaticJson; ACL Graph uses three AclGraphAnalysis chunks and topics.json retains only its frozen archive. Speculative-decoding initial report remains reachable. Paper/documentation references never become PR identities."
     },
     {
       "id": "aclgraph-analysis-1-2",
@@ -85,16 +85,85 @@
         "PR problem/optimization/effectsAndLimits/evidenceRefs"
       ],
       "boundary": "Only explicit PR card identities are admitted. Papers, the archived 147-item list, and incidental PR URLs inside evidenceRefs never become new PR identities."
+    },
+    {
+      "id": "kv-research",
+      "path": "src/pages/kv-research.json",
+      "adapter": "kv_research",
+      "include": [
+        "entries[kind=pr && decision=included]"
+      ],
+      "boundary": "Only included PR entries from the retained KV library are admitted; excluded/pending records and papers are excluded."
+    },
+    {
+      "id": "kv-community",
+      "path": "src/pages/kv-community.json",
+      "adapter": "kv_community",
+      "include": [
+        "newEntries[kind=pr && decision=included]",
+        "snapshots/stories/evidenceReview.checks for communityEntries membership",
+        "observations/followUps via admitted stories/ids"
+      ],
+      "boundary": "The retained KV library's included PRs plus admitted newEntries define membership. search.candidates is a raw search receipt, never a material library."
+    },
+    {
+      "id": "kv-method-study",
+      "path": "src/pages/kv-cache-study.json",
+      "adapter": "kv_study",
+      "include": [
+        "methods",
+        "sources with explicit PR URLs",
+        "observations/questions linked through method numbers"
+      ],
+      "boundary": "Source documentation blob/tree URLs and papers are retained only inside original source records, never counted as PRs."
+    },
+    {
+      "id": "kv-overview",
+      "path": "src/pages/kv-overview.json",
+      "adapter": "kv_overview",
+      "include": [
+        "judgments/directions/validation.evidence.prs resolved through communityEntries",
+        "evidence.sources resolved through kv-weekly.sources[kind=pr]"
+      ],
+      "boundary": "Resolve explicit PR references through retained research, community and weekly sources; unresolved IDs, paper slugs, and issue/proposal sources do not add PRs."
+    },
+    {
+      "id": "kv-synthesis",
+      "path": "src/pages/kv-synthesis.json",
+      "adapter": "kv_synthesis",
+      "include": [
+        "groups.engineeringIds resolved through included communityEntries and group topic"
+      ],
+      "boundary": "Resolve engineeringIds through retained included community PR entries and group topic; paper comparison rows do not add PR identities."
+    },
+    {
+      "id": "kv-weekly",
+      "path": "src/pages/kv-weekly.json",
+      "adapter": "kv_weekly",
+      "include": [
+        "sources[kind=pr]",
+        "revisions linked to admitted PRs",
+        "reports.questions/progress via sourceIds"
+      ],
+      "boundary": "Paper and proposal sources stay separate; a code recheck URL is attached to its declared workId rather than treated as a PR URL."
     }
   ],
   "exclusions": [
     "Non-current daily versions, fixtures, synthetic/legacy public/data samples, and arbitrary repository JSON are not scanned.",
-    "KV Cache is withdrawn: its frozen topics.json entry and retained src/pages/kv-*.json materials are outside current runtime and corpus scope.",
+    "public/word-reports/topics.json topics[id=kv-cache] is a frozen, withdrawn page entry; only explicitly retainedStaticJson KV material is admitted offline.",
     "public/word-reports/topics.json topics[id=aclgraph] is a frozen archive superseded by the three AclGraphAnalysis chunks.",
     "src/pages/aclgraph-dynamic-report.json is an offline archive snapshot outside runtime and corpus scope.",
     "kv-research entries with decision=excluded/pending, and all paper entries.",
     "kv-community.search.candidates and search receipts are not collected material.",
     "ACL legacyArchive artifact paths and unimported topic drafts are not followed.",
     "GitHub issues, blobs, trees, commits, release links and papers cannot be normalized to PR identities."
+  ],
+  "retainedStaticJson": [
+    "src/pages/kv-cache-study.json",
+    "src/pages/kv-community.json",
+    "src/pages/kv-overview.json",
+    "src/pages/kv-research.json",
+    "src/pages/kv-synthesis.json",
+    "src/pages/kv-weekly.json"
   ]
 }

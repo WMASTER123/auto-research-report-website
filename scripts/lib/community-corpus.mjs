@@ -503,6 +503,18 @@ export async function buildCommunityCorpus({ root = process.cwd(), sources = DEF
     "Unsupported corpus source policy");
   for (const file of policy.implementationSources || []) await loader.read(file, "corpus_implementation");
   const graph = await runtimeGraph(loader, policy.runtime);
+  // Retained material is an explicit offline boundary, separate from browser imports.
+  const retained = policy.retainedStaticJson ?? [];
+  check(Array.isArray(retained), "Expected an explicit retained JSON whitelist");
+  check(!retained.length || policy.runtime, "Retained JSON requires a runtime source policy");
+  const retainedPaths = new Set();
+  for (const file of retained) {
+    relativePath(file);
+    check(file.endsWith(".json"), "Retained source must be a JSON file: " + file);
+    check(!retainedPaths.has(file), "Duplicate retained JSON source: " + file);
+    check(!policy.runtime.staticJson.includes(file), "Retained JSON is also a runtime import: " + file);
+    retainedPaths.add(file);
+  }
   const catalog = await loader.json(policy.daily.catalog, "daily_catalog");
   check(catalog.schemaVersion === 1 && catalog.days && !Array.isArray(catalog.days), "Unsupported daily catalog");
   const dailyBase = path.posix.dirname(policy.daily.catalog), dailyRecords = [], explicitIds = [], notes = [], currentReports = [];
@@ -535,11 +547,13 @@ export async function buildCommunityCorpus({ root = process.cwd(), sources = DEF
   for (const source of policy.topicSources) {
     check(!declaredPaths.has(source.path), "Duplicate topic source path: " + source.path);
     if (policy.runtime) check([...policy.runtime.staticJson,
-      path.posix.join(dailyBase, policy.runtime.indexRequest)].includes(source.path),
-      "Topic source is not consumed by a declared runtime import or index request: " + source.path);
+      path.posix.join(dailyBase, policy.runtime.indexRequest)].includes(source.path) || retainedPaths.has(source.path),
+      "Topic source is not consumed by a declared runtime import, index request, or retained JSON whitelist: " + source.path);
     declaredPaths.add(source.path);
     documents.push({ source, data: await loader.json(source.path, "topic_material") });
   }
+  for (const file of retainedPaths)
+    check(declaredPaths.has(file), "Retained JSON lacks a source adapter: " + file);
   if (policy.runtime) {
     for (const file of policy.runtime.staticJson)
       check(declaredPaths.has(file), "Runtime JSON lacks a source adapter: " + file);
@@ -613,7 +627,7 @@ export async function buildCommunityCorpus({ root = process.cwd(), sources = DEF
   const worksDocument = { schemaVersion: SCHEMA_VERSION, corpusId, works };
   const diagnostics = { schemaVersion: SCHEMA_VERSION, corpusId, flowCheck,
     dailyReferenceOnlyWorkIds: difference(referenceIds, mainIds), topicNewWorkIds: difference(topicIds, dailyIds),
-    runtimeImportGraph: graph, sources: topical.sourceStats, notes };
+    runtimeImportGraph: graph, retainedStaticJson: sorted(retainedPaths), sources: topical.sourceStats, notes };
   const manifest = { schemaVersion: SCHEMA_VERSION, corpusId, generatedAt, rulesVersion: policy.rulesVersion,
     scope: policy.scope, inputs, periodStart: currentReports[0]?.day || null,
     periodEnd: currentReports.at(-1)?.day || null, currentReports, counts, repositories,
