@@ -18,7 +18,8 @@ export const specDecProblems: SpecDecProblem[] = [
       paper("DSpark","https://arxiv.org/abs/2607.05147v1","置信估计与半自回归草稿。","附录给出随机采样选择偏差反例；联合预算需明确选择前后的提议分布。"),
       pr(core,63421,"已合并","Triton 化 AV 预算选择","消除服务中的重复编译并降低选择成本。","作者 H200 microbenchmark：host 76–90→约15 μs，GPU 85–100→22–30 μs；不等于整轮同倍加速。"),
       paper("ForeSpark","https://arxiv.org/abs/2611.13442v2","联合草稿与验证预算。","以相同草稿主干的调度消融为比较入口，不能把 greedy 性能证据直接外推到随机采样保证。"),
-      paper("EVICT","https://aclanthology.org/2026.findings-emnlp.380/","成本感知候选验证。","验证决策的成本不仅由接受率决定；其 MoE 成本估计及单请求和批处理实验条件应分别对照。"),
+      paper("EVICT","https://aclanthology.org/2026.findings-emnlp.380/","成本感知候选验证。","§§2–4、Tables 1–2：验证决策的成本不仅由接受率决定；其 MoE 成本估计及单请求和批处理实验条件应分别对照。"),
+      paper("HybridSpec","https://arxiv.org/abs/2611.04055v1","利用模型架构和早期路由信息决定验证长度。","§§3.2–4.4、Tables 1/3：在固定 DFlash proposal 上比较验证策略；早期路由信息的额外执行成本需要计入净收益。"),
       pr(core,66612,"开放","按实际 K 收缩 DFlash 草稿","动态 K 减少逻辑长度后，草稿不再总以最大宽度执行。","PR 报告单 H100、Qwen3-8B、K7 动态调度下 DFlash2 并发128 输出吞吐 +22.8%；普通 DFlash 接受长度略降，默认关闭。"),
       pr(core,68129,"已合并","避免验证宽度触发 prefill plan","Step5 SWA 的均匀验证不再受四行阈值限制。","4×GB300、TP4+EP、FP8 KV、MTP6，并发64 输出吞吐 1155→1250 tok/s；并发1基本持平。"),
       pr(ascend,23808,"开放","MegaTree 动态节点预算","根据并发裁剪祖先闭合的候选树，并匹配图宽度。","依赖 #23324；不匹配捕获时回退 eager，PR 的测试栏尚为 todo。")
@@ -43,13 +44,14 @@ export const specDecProblems: SpecDecProblem[] = [
   {
     id:"history", title:"长上下文与智能体任务中的草稿—目标信息协同",
     background:"长上下文推理与 Agent 多轮任务使两种原本不明显的成本同时增长：目标模型验证需要读更长的历史，草稿模型如果维护完整 KV 或重新投影目标隐藏特征，也要支付额外的计算和显存成本。当目标使用混合或线性 Attention 时，目标每轮推进可能很便宜，完整历史草稿反而成为瓶颈。\n\n另一方面，Agent 工作流中的工具调用格式、代码片段、重复模板与多轮反馈具有不同于一般对话的冗余结构。预测下一个局部片段未必需要草稿保留目标模型的所有历史，但过度删除信息会损伤特定任务的接受率，增加重新验证的次数。草稿与目标的历史表示是否必须相同，是值得独立研究的问题。",
-    limitations:"MagicDec 和 LongSpec 说明有界或稀疏草稿 KV 能降低长上下文成本；Windowed-MTP 针对原生预测模块的完整历史代价限制草稿注意力窗口，DLite 从目标局部特征进行历史无关预测，AgentSpec 利用工作流的语义分段与 Agent-level redundancy 组织候选和预算。它们分别改变草稿历史访问、信息接口、候选来源与批内分配，不能统一归为简单的 KV 压缩。AsymSpec 改变验证模型使用的上下文，还会改变参照目标，属于不同的质量—效率契约。\n\n社区 #63245 的 EAGLE-3 draft-only window 在 A40 的 32K 实验中同时改善接受长度与速度，说明历史缩减有时能够修正草稿对长历史的适应问题；#64109 则只为 DFlash/DSpark 实际会读取的尾部保留 KV 块，主要降低容量预留。两者的作用机制不同。#61589 通过 lookahead token 扩展本地 prefix cache 的块身份，解决部分草稿依赖块后一个 token 时的错误复用条件。组内 DiffSpec 使用已提交历史构造检索候选并维护紧凑草稿状态；其与 lookahead APC 的组合仍需要验证共享前缀、检索更新及状态身份之间的关系。",
+    limitations:"MagicDec 和 LongSpec 说明有界或稀疏草稿 KV 能降低长上下文成本；Windowed-MTP 针对原生预测模块的完整历史代价限制草稿注意力窗口，DLite 从目标局部特征进行历史无关预测，AgentSpec 利用工作流的语义分段与 Agent-level redundancy 组织候选和预算。它们分别改变草稿历史访问、信息接口、候选来源与批内分配，不能统一归为简单的 KV 压缩。AsymSpec 改变验证模型使用的上下文，还会改变参照目标，属于不同的质量—效率契约。\n\n社区 #63245 的 EAGLE-3 draft-only window 在 A40 的 32K 实验中同时改善接受长度与速度，说明历史缩减有时能够修正草稿对长历史的适应问题；#64109 则只为 DFlash/DSpark 实际会读取的尾部保留 KV 块，主要降低容量预留。两者的作用机制不同。#61589 通过 lookahead token 扩展本地 prefix cache 的块身份，解决部分草稿依赖块后一个 token 时的错误复用条件。REST 以文本匹配与检索代替神经草稿，为历史复用提供另一种信息接口。组内 DiffSpec 使用已提交历史构造检索候选并维护紧凑草稿状态；其与 lookahead APC 的组合仍需要验证共享前缀、检索更新及状态身份之间的关系。",
     opportunity:"可以从信息需求而非单纯窗口长度出发设计草稿：根据任务阶段、上下文长度与历史重复性选择局部窗口、检索片段或目标中间特征，并按实际状态所有权组织 KV。对于轻量预测模块，研究训练目标能否同时兼顾接受分布、草稿历史访问量及特征传递成本；对检索路径，研究 committed history 与 APC 的互补性，以及历史更新与 cache reuse 的协议。\n\n评测时保留目标完整上下文作为精确推测基线，按历史长度、代码/工具调用/自然语言等工作流分层，比较固定窗口、动态窗口、目标特征和检索策略。固定总 HBM 与目标模型，单独观测接受长度、草稿投影、KV 容量、TTFT 与多轮输出 goodput。若使用不完整目标上下文，应额外报告相对于完整目标的质量变化，不能借用精确推测的分布保证。",
     evidence:[
       paper("Windowed-MTP","https://arxiv.org/abs/2607.21535v2","原生 MTP 的有界历史注意力。","避免草稿 KV 随完整历史增长，目标和草稿注意力成本需分别测量。"),
       paper("DLite","https://arxiv.org/abs/2610.23787","从目标特征构造历史无关草稿。","减少草稿独立历史依赖，但引入特征接口与训练条件。"),
       paper("AgentSpec","https://aclanthology.org/2026.emnlp-main.585/","面向 Agent 批处理的结构隔离草稿与动态预算。","利用语义工作流段与冗余组织候选，实验结论限于所测 Agent workloads。"),
       paper("AsymSpec","https://aclanthology.org/2026.emnlp-main.2311/","上下文不对称推测解码。","调整验证侧上下文可能改变完整目标的参考分布，质量与精确推测应分开比较。"),
+      paper("REST","https://arxiv.org/abs/2311.08252","从文本匹配与检索生成草稿。","不需要独立神经草稿模型，但索引构建、匹配覆盖与检索延迟仍消耗资源。"),
       paper("MagicDec","https://proceedings.iclr.cc/paper_files/paper/2025/hash/13f972adf12bdf886583d48cd528002f-Abstract-Conference.html","使用低成本草稿 KV 支撑长上下文推测。","长上下文和批大小共同影响收益；不能从特定实验推出普遍并发阈值。"),
       paper("LongSpec","https://aclanthology.org/2026.acl-long.83/","有界草稿 KV 与位置/验证处理。","不仅是缓存裁剪，还涉及位置及候选验证的设计。"),
       pr(core,63245,"开放","EAGLE-3 draft-only context window","目标保留完整上下文，草稿注意力只看最后 N 个 token。","单 A40、Llama-3.1-8B、K3、greedy、batch1，32K 时接受长度 1.06→2.14；每长度6条提示。"),
