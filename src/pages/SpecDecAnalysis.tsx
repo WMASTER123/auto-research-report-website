@@ -1,7 +1,32 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { specDecProblems } from "./specdec-analysis";
+import { specDecProblems, type SpecDecEvidence } from "./specdec-analysis";
 import "./specdec-analysis.css";
+
+// Link named work in the synthesis directly to its corresponding primary source.
+function referencedParagraph(body: string, cards: SpecDecEvidence[]): ReactNode[] {
+  const refs = cards.flatMap(card => {
+    const label = card.kind === "paper" ? card.title : card.title.match(/#\d+/)?.[0];
+    return label ? [{label,href:card.href}] : [];
+  }).sort((a,b)=>b.label.length-a.label.length);
+  const output: ReactNode[] = [];
+  let cursor = 0;
+  while(cursor < body.length) {
+    let selected: (typeof refs)[number] | undefined;
+    let offset = body.length;
+    for(const ref of refs) {
+      let next = body.indexOf(ref.label,cursor);
+      // Avoid linking a PR number that is just a prefix of a longer number.
+      while(next>=0 && ref.label.startsWith("#") && /[0-9]/.test(body[next+ref.label.length] || "")) next=body.indexOf(ref.label,next+ref.label.length);
+      if(next>=0 && next<offset){offset=next;selected=ref;}
+    }
+    if(!selected){output.push(body.slice(cursor));break;}
+    if(offset>cursor)output.push(body.slice(cursor,offset));
+    output.push(<a key={offset} href={selected.href} target="_blank" rel="noreferrer">{selected.label}</a>);
+    cursor=offset+selected.label.length;
+  }
+  return output;
+}
 
 export default function SpecDecAnalysis() {
   const [kind,setKind] = useState<"all"|"paper"|"pr">("all");
@@ -28,7 +53,7 @@ export default function SpecDecAnalysis() {
     {rows.length===0&&<p role="status">没有匹配的研究问题或证据。</p>}
     {rows.map(({problem,evidence})=><section key={problem.id} id={"sd-problem-"+problem.id} className="sd-analysis-problem">
       <h2><span>{String(specDecProblems.indexOf(problem)+1).padStart(2,"0")}</span> {problem.title}</h2>
-      <div className="sd-analysis-gap">{([["背景（痛点与场景）",problem.background],["相关工作与现有局限",problem.limitations],["研究机会",problem.opportunity]] as const).map(([title,body],i)=><div key={title}><p className="specdec-guide-eyebrow">0{i+1}</p><h3>{title}</h3>{body.split("\n\n").map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div>)}</div>
+      <div className="sd-analysis-gap">{([["背景（痛点与场景）",problem.background],["相关工作与现有局限",problem.limitations],["研究机会",problem.opportunity]] as const).map(([title,body],i)=><div key={title}><p className="specdec-guide-eyebrow">0{i+1}</p><h3>{title}</h3>{body.split("\n\n").map((paragraph,index)=><p key={index}>{referencedParagraph(paragraph,problem.evidence)}</p>)}</div>)}</div>
       {problem.id==="history"&&<p><Link to="/group-mods/diffspec?view=compare">相关组内 MOD：DiffSpec ↗</Link></p>}
       {(["paper","pr"] as const).map(k=>{const group=evidence.filter(c=>c.kind===k);return group.length>0&&<div key={k} className="sd-analysis-evidence"><h3>{k==="paper"?"相关论文":"社区工程 PR"}</h3><div className="sd-analysis-cards">{group.map(card=><details key={card.href}><summary><span className="sd-card-kind">{card.kind==="paper"?"论文":card.status}</span><strong>{card.title}</strong><span>{card.summary}</span></summary><div className="sd-card-detail"><p>{card.detail}</p><a href={card.href} target="_blank" rel="noreferrer">查看原始来源 ↗</a></div></details>)}</div></div>})}
     </section>)}
