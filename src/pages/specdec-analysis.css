@@ -1,0 +1,37 @@
+/* Scoped to the SpecDec problem-driven preview. */
+.specdec-analysis{display:grid;gap:1.25rem;color:var(--ink-primary);line-height:1.7}
+.specdec-analysis h2{font-size:clamp(1.15rem,2.4vw,1.55rem);line-height:1.45;margin:.35rem 0 .65rem}
+.specdec-analysis h3{font-size:1rem;margin:.3rem 0 .5rem}
+.specdec-analysis p{font-size:.9rem;margin:.4rem 0;line-height:1.75}
+.specdec-analysis a{color:var(--brand-primary);text-underline-offset:.2em}
+.specdec-analysis button,.specdec-analysis input{font:inherit}
+.specdec-analysis button{cursor:pointer;border:1px solid var(--border-default);border-radius:var(--radius-sm);background:var(--bg-surface);color:var(--ink-primary);padding:.5rem .75rem}
+.specdec-analysis button[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand-primary);color:var(--brand-primary);font-weight:700}
+.specdec-analysis :focus-visible{outline:2px solid var(--brand-primary);outline-offset:3px}
+.sd-analysis-intro,.sd-analysis-problem{border:1px solid var(--border-default);border-radius:var(--radius-lg);padding:clamp(1rem,2.5vw,1.65rem);min-width:0}
+.sd-analysis-count{font-weight:700;color:var(--brand-primary)}
+.sd-analysis-jump{display:flex;gap:.5rem;flex-wrap:wrap}
+.sd-analysis-jump button{font-size:.82rem;text-align:left}
+.sd-analysis-filter{display:flex;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.sd-analysis-filter [role=group]{display:flex;gap:.35rem;flex-wrap:wrap}
+.sd-analysis-filter input{border:1px solid var(--border-default);border-radius:var(--radius-sm);padding:.5rem .75rem;background:var(--bg-surface);color:var(--ink-primary);min-width:0;flex:1}
+.sd-analysis-problem{scroll-margin-top:5rem}
+.sd-analysis-problem>h2>span{color:var(--brand-primary);font-variant-numeric:tabular-nums}
+.sd-analysis-gap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:1rem 0}
+.sd-analysis-gap>div{border:1px solid var(--border-default);border-radius:var(--radius-md);padding:.85rem;background:var(--bg-surface)}
+.sd-analysis-gap>div:last-child{background:var(--brand-soft);border-color:var(--border-accent)}
+.sd-analysis-gap .specdec-guide-eyebrow,.sd-analysis-intro .specdec-guide-eyebrow{color:var(--brand-primary);font-size:.76rem;font-weight:700}
+.sd-analysis-evidence{margin-top:1.15rem}
+.sd-analysis-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;align-items:start}
+.sd-analysis-cards details{border:1px solid var(--border-default);border-radius:var(--radius-md);background:var(--bg-surface);min-width:0}
+.sd-analysis-cards summary{display:grid;gap:.4rem;padding:.85rem;cursor:pointer;list-style:none}
+.sd-analysis-cards summary::-webkit-details-marker{display:none}
+.sd-analysis-cards summary:after{content:"展开证据 +";font-size:.75rem;color:var(--brand-primary)}
+.sd-analysis-cards details[open] summary:after{content:"收起 −"}
+.sd-analysis-cards summary strong{font-size:.92rem;overflow-wrap:anywhere}
+.sd-analysis-cards summary span{font-size:.82rem}
+.sd-card-kind{font-weight:650;color:var(--brand-primary)}
+.sd-card-detail{border-top:1px solid var(--border-default);padding:.8rem}
+.sd-card-detail a{font-size:.82rem}
+.sd-analysis-archive{display:flex;gap:1rem;flex-wrap:wrap;font-size:.85rem}
+@media(max-width:760px){.sd-analysis-gap,.sd-analysis-cards{grid-template-columns:minmax(0,1fr)}}
