@@ -24,20 +24,28 @@ function StartHere() {
   const [mode, setMode] = useState<"ar" | "spec">("ar");
   return <section className="specdec-mech-section" aria-labelledby="specdec-start">
     <p className="specdec-guide-eyebrow">01 · 从普通解码出发</p>
-    <h2 id="specdec-start">为什么大模型不能一次写完整句话？</h2>
-    <p>大模型先把输入文本切成 token（词元），在 Prefill 阶段读取提示并建立上下文状态，再进入 Decode 阶段生成回答。普通自回归解码每次运行目标模型（Target），得到下一个 token 的概率分布，选出一个 token 后才能确定下一轮的输入。</p>
-    <p>例如已有“今天”，模型必须先确定“天气”，才能计算“今天 天气”之后的下一个词元。下面把词语当作示意 token；实际切词由 tokenizer 决定。</p>
+    <h2 id="specdec-start">自回归解码为什么会拖慢模型推理？</h2>
+    <p>大语言模型的推理通常分为 Prefill（预填充）和 Decode（解码）两个阶段。Prefill 并行处理已知的输入 token（词元），建立上下文缓存；Decode 则逐步生成未知的输出 token。普通自回归解码每次运行目标模型（Target），根据当前前缀的条件分布选出下一个 token，再将它作为下一轮输入。这个数据依赖使生成过程难以直接跨位置并行。</p>
+    <p>假设当前前缀为“今天”，后续生成“天气、很、好”三个词元。普通解码需要三次串行目标前向；若草稿已提供前两个候选，就能在一次目标前向中并行计算它们所在前缀的条件分布。</p>
     <div className="specdec-mech-presets" role="group" aria-label="选择生成方式">
       <button type="button" aria-pressed={mode === "ar"} onClick={() => setMode("ar")}>普通解码</button>
       <button type="button" aria-pressed={mode === "spec"} onClick={() => setMode("spec")}>推测解码</button>
     </div>
-    <div className="specdec-intuition" aria-live="polite">
-      <div className="specdec-mech-chain">{(mode === "ar" ? ["Target → 天气", "Target → 很", "Target → 好"] : ["Draft → 天气 / 很", "Target → 一起检查", "提交 → 天气 / 很 / 好"]).map((step, i) => <div className="specdec-mech-unit" key={step}><small>阶段 {i+1}</small><strong>{step}</strong></div>)}</div>
-      <p>{mode === "ar" ? "三次昂贵的 Target 前向，每次只能确定一个新 token。" : "示例中两个候选都通过验证，Target 一次前向确认候选并给出额外 token。草稿不准时，仍由 Target 决定输出。"}</p>
-    </div>
-    <h3>为什么值得先猜，再验证？</h3>
+    <figure className="specdec-intuition specdec-intro-figure" aria-live="polite">
+      <figcaption><div><span className="specdec-intro-label">已知前缀</span><strong>今天</strong></div><div className="specdec-intro-count"><strong>{mode === "ar" ? 3 : 1}</strong><span>次 Target 前向</span></div></figcaption>
+      <div className="specdec-intro-track">
+        {mode === "ar" ? ["天气","很","好"].map((token,i)=><div className="specdec-intro-step" key={token}><div className="specdec-intro-operation"><small>Target {i+1}</small><span>模型前向</span></div><span className="specdec-intro-arrow" aria-hidden="true">↓</span><b className="specdec-intro-token">{token}</b></div>) : <>
+          <div className="specdec-intro-step"><div className="specdec-intro-operation draft"><small>Draft</small><span>生成候选</span></div><span className="specdec-intro-arrow" aria-hidden="true">↓</span><div className="specdec-intro-tokens"><b>天气</b><b>很</b></div></div>
+          <div className="specdec-intro-step"><div className="specdec-intro-operation"><small>Target 1</small><span>并行验证</span></div><span className="specdec-intro-arrow" aria-hidden="true">↓</span><div className="specdec-intro-tokens"><b>天气</b><b>很</b><b>好</b></div></div>
+          <div className="specdec-intro-step"><div className="specdec-intro-operation commit"><small>Commit</small><span>确认输出</span></div><span className="specdec-intro-arrow" aria-hidden="true">↓</span><div className="specdec-intro-tokens"><b>天气</b><b>很</b><b>好</b></div></div>
+        </>}
+      </div>
+      <p>{mode === "ar" ? "每次前向只生成一个新 token，后一个位置依赖前一个位置的输出。" : "两个草稿全部接受时，目标模型在同一次前向中验证候选并产生一个额外 token。"}</p>
+      <p className="specdec-mech-note">词元划分为示意；方框表示逻辑操作，不表示实际耗时。</p>
+    </figure>
+    <h3>从串行生成到并行验证</h3>
     <p>低并发 Decode 常常受模型权重读取和设备带宽限制：每次只处理少量 token，却需要访问大量权重。若一次 Target 前向能处理多个已知候选位置，就可能复用权重读取并利用空闲计算资源。草稿模型、模型自带预测头或历史检索提供便宜的候选，Target 仍负责最终判断。</p>
-    <p><strong>推测解码（Speculative Decoding）用额外的候选计算，换取更少的串行 Target 前向。</strong> 它不是跳过目标模型，也不是让未经验证的草稿直接成为答案。</p>
+    <p><strong>推测解码（Speculative Decoding）用额外的候选计算，换取更少的串行 Target 前向。</strong> 最终生成仍由目标模型及其验证规则决定。</p>
   </section>;
 }
 
@@ -56,7 +64,7 @@ function RoundDemo() {
   const retained = ["x", ...round.retained].join(" ");
   return <section className="specdec-mech-round" aria-labelledby="specdec-round-heading">
     <p className="specdec-guide-eyebrow">02 · 一轮推测如何执行</p><h2 id="specdec-round-heading">一次 Target 前向，能确认几个 token？</h2>
-    <p>普通解码确定一个 token 后，才能构造下一次目标模型输入。推测解码先生成候选，再利用一次目标前向计算多个候选前缀下的条件分布。以已计算前缀 x 和三个草稿 token 为例。</p><p>Draft 已经给出 a、b、c，Target 就能在同一次前向中利用因果注意力同时评分这些候选位置：每个位置只能看见自己的前缀，不能偷看后续候选。评分得到的是多个条件分布，而非直接确认整段文本。下面切换接受结果，观察真正提交的 token。</p>
+    <p>普通解码确定一个 token 后，才能构造下一次目标模型输入。推测解码先生成候选，再利用一次目标前向计算多个候选前缀下的条件分布。以已计算前缀 x 和三个草稿 token 为例。</p><p>Draft 已经给出 a、b、c，Target 就能在同一次前向中利用因果注意力同时评分这些候选位置：每个位置只能访问对应的前缀。评分得到的是多个条件分布，而非直接确认整段文本。</p>
     <div className="specdec-mech-control">
       <span id="specdec-accept-label">本轮接受的草稿数</span>
       <div role="group" aria-labelledby="specdec-accept-label">
@@ -83,7 +91,7 @@ function RoundDemo() {
       </div>
       <p className="specdec-mech-note">本示例中 {round.pending} 已输出，但对应的目标状态留待下一轮计算。输出序列为 <code>x {round.output.join(" ")}</code>，有效已计算前缀为 <code>{retained}</code>。</p>
     </div>
-    <p className="specdec-mech-note">示意：固定三枚草稿、未遇到 EOS 或长度限制，选择一个可能的接受结果。p₁ 至 p₄ 对应 x、xa、xab、xabc 下的目标分布；候选后缀虽然已评分，首次拒绝后不再用于接受。本图比较调用次数，不代表实测加速比。</p>
+    <p className="specdec-mech-note">示意：固定三枚草稿、未遇到 EOS 或长度限制，选择一个可能的接受结果。p₁ 至 p₄ 对应 x、xa、xab、xabc 下的目标分布；候选后缀虽然已评分，首次拒绝后不再用于接受。</p>
     <details><summary>贪心验证与随机采样有什么区别？</summary><p>贪心验证要求候选与目标模型的确定性选择一致。标准随机推测采样对从实际提议分布 q 采样的候选 v，以 min(1, p(v)/q(v)) 的概率接受；拒绝后从归一化的正残差 [p−q]₊ 采样修正 token。两者分别保证相同贪心规则下的输出序列与参考采样分布；随机采样不要求两次独立运行得到相同文本。</p></details>
   </section>;
 }
@@ -138,7 +146,7 @@ function CostDemo() {
         <div className="specdec-mech-legend"><span data-cost="draft">草稿 {cost.draft.toFixed(2)}</span><span data-cost="verify">验证 {cost.verify.toFixed(2)}</span><span data-cost="other">其他 {cost.other.toFixed(2)}</span></div>
       </div>
     </div>
-    <p className="specdec-mech-note">理论示意，非 GPU/NPU 实测。普通解码单 token 耗时为 1，固定每个草稿成本 0.10，其他轮次成本 0.08。各阶段按串行相加；条件接受概率视为常数，不考虑 EOS、排队及重叠。</p>
+    <p className="specdec-mech-note">模型假设：普通解码单 token 耗时为 1，每个草稿成本 0.10，其他轮次成本 0.08；阶段串行、条件接受概率恒定，忽略 EOS、排队和重叠。</p>
     <details><summary>计算关系与适用条件</summary><p>期望输出 E[L] = 1 + α + α² + … + αᴷ；轮次耗时 T = 0.10K + (1 + δK) + 0.08，其中 δ 为新增验证位置成本。速率比 S = E[L] / T。α 是此前候选均被接受条件下的接受概率，不要求实际事件独立。真实验证成本与批大小、上下文、专家路由及内核布局有关，不能由此直接推算 Serving 吞吐量。</p></details>
   </section>;
 }
@@ -155,7 +163,7 @@ function RuntimeGuide() {
   return <section className="specdec-mech-section" aria-labelledby="specdec-runtime">
     <p className="specdec-guide-eyebrow">05 · 从算法走向真实 Serving</p>
     <h2 id="specdec-runtime">vLLM 与 vLLM-Ascend 怎样运行投机解码？</h2>
-    <p>在线服务不只处理一个请求。Continuous Batching 会在每轮加入、推进或移除不同请求。草稿与验证构成循环，而不是独立运行的两个模型：通常本轮目标验证之后，才为下一轮准备新的候选。以下按当前 vLLM Model Runner V2 的典型执行路径说明，异步调度可改变阶段间的重叠方式。</p>
+    <p>在线服务不只处理一个请求。Continuous Batching 会在每轮加入、推进或移除不同请求。草稿与验证构成循环，而不是独立运行的两个模型：通常本轮目标验证之后，才为下一轮准备新的候选。vLLM Model Runner V2 将这些职责分布在调度器、执行器和采样器中，异步调度还可重叠相邻轮次的工作。</p>
     <ol className="specdec-runtime-flow">{stages.map((s,i) => <li key={s.title}><span className="specdec-guide-eyebrow">0{i+1}</span><h3>{s.title}</h3><p>{s.text}</p><a href={s.href} target="_blank" rel="noreferrer">查看源码 ↗</a></li>)}</ol>
     <div className="specdec-mech-presets" role="group" aria-label="选择推理后端">
       <button type="button" aria-pressed={backend === "gpu"} onClick={() => setBackend("gpu")}>vLLM</button>
@@ -190,6 +198,6 @@ export default function SpecDecGuide({ topic }: { topic: Topic }) {
       <div className="specdec-mech-directions">{directions.map(item=><article key={item.chapter}><h3>{item.title}</h3><strong>{item.question}</strong><p>{item.text}</p><p className="specdec-mech-methods">{item.methods}</p>{hrefs ? <a href={hrefs.html+"#section-"+item.chapter} target="_blank" rel="noreferrer">阅读综述第 {item.chapter} 章 ↗</a> : <Link to={{search:"view=paper"}}>阅读综述 →</Link>}</article>)}</div>
       <div className="specdec-mech-reading"><Link to={{search:"view=analysis"}}>进入专题剖析 →</Link><Link to={{search:"view=paper"}}>学术综述（历史资产）</Link><Link to={{search:"view=report"}}>社区报告档案</Link></div>
     </section>
-    <footer className="specdec-mech-sources"><strong>官方文档、源码与开源项目</strong><p>文档和源码定位固定到 2026-11-30 阅读的各自 main 快照，方便核查；两份 main 并不构成已验证兼容版本。交互数值为教学示意。</p>{official.map(item=><a key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.name} ↗</a>)}</footer>
+    <footer className="specdec-mech-sources"><strong>官方文档、源码与开源项目</strong>{official.map(item=><a key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.name} ↗</a>)}</footer>
   </article>;
 }
