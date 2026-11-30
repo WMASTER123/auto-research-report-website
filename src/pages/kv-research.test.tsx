@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import DocxPreview from "./DocxPreview";
 import TopicPages from "./TopicPages";
+import KvCacheTopic from "./KvCacheTopic";
 import { filterResearch, kvResearch, researchTimeline, researchTopicFilter, type ResearchEntry } from "./kv-research";
 
 function render(path: string, error?: string) {
@@ -11,6 +12,11 @@ function render(path: string, error?: string) {
       <Routes><Route path="/topics/:topicId?" element={<TopicPages error={error} />} /></Routes>
     </MemoryRouter>,
   );
+}
+
+// Historical material remains checked independently of the withdrawn public route.
+function renderArchivedTopic(path: string) {
+  return renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><KvCacheTopic /></MemoryRouter>);
 }
 
 const pr: ResearchEntry = {
@@ -29,18 +35,17 @@ const paper: ResearchEntry = {
 };
 
 describe("independent KV research library", () => {
-  it("renders the normal KV entry point before any daily catalog or topic index is available", () => {
+  it("keeps the withdrawn route closed without a daily catalog or topic index", () => {
     const html = render("/topics/kv-cache", "archive unavailable");
-    expect(html).toContain('class="topic-detail-kicker">技术专题</p>');
-    expect(html).toContain('id="kv-basics-process"');
+    expect(html).toContain("该专题已撤下");
+    expect(html).not.toContain('id="kv-basics-process"');
     expect(html).not.toContain("archive unavailable");
     const app = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/topics/kv-cache?view=guide"]}><DocxPreview /></MemoryRouter>,
     );
     expect(app).toContain("正在打开专题");
     expect(app).not.toContain("正在加载日报索引");
-    expect(app).not.toContain("日报目录加载失败");
-    expect(render("/topics", "archive unavailable")).toContain("/topics/kv-cache?view=guide");
+    expect(render("/topics", "archive unavailable")).not.toContain("/topics/kv-cache");
   });
 
   it("deduplicates multi-topic material, accepts a paper without a daily reference and separates PR dates", () => {
@@ -56,12 +61,12 @@ describe("independent KV research library", () => {
     expect(filterResearch(entries, new URLSearchParams({ month: "2026-03" }))).toEqual([pr]);
   });
 
-  it("keeps legacy topic URLs usable while new filters operate on associated topics", () => {
+  it("keeps archived topic filter mappings and associated-topic behavior", () => {
     expect(researchTopicFilter(new URLSearchParams({ label: "offload" }))).toBe("movement");
     expect(researchTopicFilter(new URLSearchParams({ label: "transfer" }))).toBe("movement");
     expect(researchTopicFilter(new URLSearchParams({ label: "layout" }))).toBe("representation");
     expect(researchTopicFilter(new URLSearchParams({ label: "reuse", topic: "scheduling" }))).toBe("scheduling");
-    const html = render("/topics/kv-cache?repo=vllm&label=reuse");
+    const html = renderArchivedTopic("/topics/kv-cache?repo=vllm&label=reuse");
     expect(html).toContain("PR 记录");
     expect(html).toContain("收录 PR 的创建时间分布");
     expect(html).toContain("view=compare");
@@ -100,7 +105,7 @@ describe("independent KV research library", () => {
   });
 
   it("serves direct papers with their own dates and source links", () => {
-    const html = render("/topics/kv-cache?view=evidence&kind=paper");
+    const html = renderArchivedTopic("/topics/kv-cache?view=evidence&kind=paper");
     expect(html.match(/class="kv-reading-card"/g)).toHaveLength(kvResearch.entries.filter((entry) => entry.kind === "paper" && entry.decision === "included").length);
     expect(html).toContain("原始论文");
     expect(html).toContain("2023-09-12");
@@ -110,7 +115,7 @@ describe("independent KV research library", () => {
   });
 
   it("presents all five problem groups with filters and interactive cache states", () => {
-    const guide = render("/topics/kv-cache");
+    const guide = renderArchivedTopic("/topics/kv-cache");
     for (const topic of kvResearch.taxonomy) {
       expect(guide).toContain(topic.label);
       expect(guide).toContain(`view=evidence&amp;topic=${topic.id}`);
@@ -121,28 +126,28 @@ describe("independent KV research library", () => {
   });
 
   it("retains current comparison evidence and distinguishes closed proposals from merged work", () => {
-    const html = render("/topics/kv-cache?view=compare");
+    const html = renderArchivedTopic("/topics/kv-cache?view=compare");
     expect(html.match(/class="kv-method-card"/g)).toHaveLength(4);
     expect(html).toContain("当前 head 已扩展为多个队列");
     expect(html).toContain("TTFT p99 97.6→114.6秒");
     expect(html).toContain("代码中 threshold 默认0.5");
     expect(html).toContain("section=V7");
-    const library = render("/topics/kv-cache?view=evidence&topic=lifecycle");
+    const library = renderArchivedTopic("/topics/kv-cache?view=evidence&topic=lifecycle");
     expect(library).toContain("已关闭");
     expect(library).toContain("已合并");
     expect(library).toContain("历史审阅中未纳入的候选");
   });
 
   it("separates current community progress from the dated research observations", () => {
-    const current = render("/topics/kv-cache?view=report");
+    const current = renderArchivedTopic("/topics/kv-cache?view=report");
     expect(current).toContain("社区 PR · 每周总结");
     expect(current).toContain('id="kv-weekly-questions-title"');
     expect(current).toContain("2026-11-23");
     expect(current).toContain("2026-11-29");
-    const edition = render("/topics/kv-cache?view=report&edition=2026-11-23");
+    const edition = renderArchivedTopic("/topics/kv-cache?view=report&edition=2026-11-23");
     expect(edition).toContain("本期新纳入 PR");
     expect(edition).toContain("相较 2026-11-17");
-    const history = render("/topics/kv-cache?view=report&edition=2026-11-17");
+    const history = renderArchivedTopic("/topics/kv-cache?view=report&edition=2026-11-17");
     expect(history).toContain("历史报告 · 首轮调度观察");
     expect(history).toContain("研究问题与实验设想");
     expect(history).toContain("日报可作为引用记录");

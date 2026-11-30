@@ -2,17 +2,18 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import TopicPages from "./TopicPages";
+import KvCacheTopic from "./KvCacheTopic";
 import { filterPapers, kvResearch, paperViewQuery } from "./kv-research";
 import { safeTopicSource } from "./topic-report";
 
 function render(path: string) {
   return renderToStaticMarkup(<MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/topics/:topicId?" element={<TopicPages error="daily index unavailable" />} /></Routes>
+    <Routes><Route path="/topics/:topicId?" element={<KvCacheTopic />} /></Routes>
   </MemoryRouter>);
 }
 const all = filterPapers(kvResearch.entries, new URLSearchParams());
 
-describe("KV paper reading", () => {
+describe("archived KV paper components", () => {
   it("opens the dedicated section without daily indexes and ignores PR-only URL scope", () => {
     const html = render("/topics/kv-cache?view=papers&repo=vllm-ascend&kind=pr&month=2026-11");
     expect(html).toContain("从论文理解 KV Cache");
@@ -54,7 +55,8 @@ describe("KV paper reading", () => {
     expect(href).toContain("view=papers");
     expect(href).not.toContain("topic="); // The main section opens the recommended reading landing page.
     for (const key of ["repo=", "month=", "kind=", "label="]) expect(href).not.toContain(key);
-    expect(render("/topics")).toContain("/topics/kv-cache?view=papers");
+    const directory = renderToStaticMarkup(<MemoryRouter initialEntries={["/topics"]}><TopicPages error="index unavailable" /></MemoryRouter>);
+    expect(directory).not.toContain("/topics/kv-cache");
   });
 
   it("keeps each original paper, version and reading boundary reviewable", () => {

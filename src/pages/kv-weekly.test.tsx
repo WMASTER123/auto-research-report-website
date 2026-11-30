@@ -1,7 +1,8 @@
+// Retained historical components are tested directly; the public route is withdrawn.
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import TopicPages from "./TopicPages";
+import KvCacheTopic from "./KvCacheTopic";
 import { communityEntries, kvCommunity, type PRSnapshot } from "./kv-community";
 import { paperViewQuery } from "./kv-research";
 import { calendarDay, kvWeekly, latestWeeklyReport, materialPart, materialSearch, reportSourceIds,
@@ -10,7 +11,7 @@ import { calendarDay, kvWeekly, latestWeeklyReport, materialPart, materialSearch
 
 function render(query: string) {
   return renderToStaticMarkup(<MemoryRouter initialEntries={["/topics/kv-cache?" + query]}>
-    <Routes><Route path="/topics/:topicId?" element={<TopicPages error="daily unavailable"/>}/></Routes>
+    <Routes><Route path="/topics/:topicId?" element={<KvCacheTopic />}/></Routes>
   </MemoryRouter>);
 }
 const snapshot = { ...kvCommunity.snapshots[0], id: "github:one/project#7",

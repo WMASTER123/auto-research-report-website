@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation, useMatch, useParams, useSearchParams 
 import type { FlowIndex } from "./chapter-intros";
 import { localReports, useJson, type Catalog, type Report } from "./report-preview-data";
 import type { TopicIndex } from "./TopicPages";
+import { isWithdrawnTopicLink } from "./withdrawn-topics";
 import SiteLayout from "../shell/SiteLayout";
 import OverviewPage from "../views/OverviewPage";
 import ArchivePage from "../views/ArchivePage";
@@ -41,7 +42,7 @@ export default function DocxPreview() {
   const { pathname } = useLocation();
   const groupRoute = /^\/group-mods(?:\/|$)/.test(pathname);
   const topicRoute = /^\/topics(?:\/|$)/.test(pathname);
-  const kvTopicRoute = /^\/topics\/kv-cache\/?$/.test(pathname);
+  const withdrawnTopicRoute = isWithdrawnTopicLink(pathname);
   const result = useJson<Catalog>(topicRoute || groupRoute ? undefined : "catalog.json");
   const catalog = result?.data;
   const days = useMemo(
@@ -52,7 +53,7 @@ export default function DocxPreview() {
   const workbenchRoute = !!research || pathname === "/research/admin" || pathname === "/research/archives";
   const overview = pathname === "/";
   const flow = useJson<FlowIndex>(overview ? "flow-index.json" : undefined);
-  const topics = useJson<TopicIndex>(topicRoute && !kvTopicRoute ? "topics.json" : undefined);
+  const topics = useJson<TopicIndex>(topicRoute && !withdrawnTopicRoute ? "topics.json" : undefined);
 
   return (
     <SiteLayout catalog={catalog} days={days} wide={overview || workbenchRoute}>
