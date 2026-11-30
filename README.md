@@ -297,6 +297,6 @@ npm run build:community-corpus -- --out .qa/mod-community/corpus-v1
 npm run screen:mod-prs -- --corpus .qa/mod-community/corpus-v1 --out .qa/mod-community/screening-v1
 ```
 
-索引使用 catalog 指定的当前日报与 `data/group-research/corpus-sources.json` 锁定的专题材料；日报主条目、正文引用和专题补充保留各自身份。`runtime` 仍严格核对公开页面的实际 JSON 导入及 glob；`retainedStaticJson` 单独列出仅供离线取材的保留 JSON，每份必须有明确适配器且不能同时列为运行时导入。撤下的 KV 页面不再加载，其六份既有内容仍按此清单供 MOD 取材。完整语料、输入哈希、候选及命中依据留在 `.qa`，不由浏览 MOD 的页面加载。`retrieval-profiles.json` 的规则只产生待核查线索；正式比较仍须双边来源审阅后写入 curation，再按既有导入流程生成新快照。
+索引使用 catalog 指定的当前日报与 `data/group-research/corpus-sources.json` 锁定的在用专题；日报主条目、正文引用和专题补充保留各自身份。完整语料、输入哈希、候选及命中依据留在 `.qa`，不由浏览 MOD 的页面加载。`retrieval-profiles.json` 的规则只产生待核查线索；正式比较仍须双边来源审阅后写入 curation，再按既有导入流程生成新快照。
 
 公开快照仅增加材料范围摘要、每个 MOD 在该版本上的初筛与部分核查进度，以及编辑指定的核心 PR。初筛、原文核查、关系判断和实验验证分别记录；未召回或尚未核查不表示社区没有相关工作。旧快照继续可读，内容寻址文件不原地改写。

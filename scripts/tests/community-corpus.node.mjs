@@ -371,59 +371,6 @@ async function runtimeFixture(t) {
   return f;
 }
 
-async function retainedRuntimeFixture(t) {
-  const f = await runtimeFixture(t);
-  const before = await f.build();
-  const source = f.policy.topicSources[0];
-  const policy = { ...f.policy, retainedStaticJson: [source.path],
-    runtime: { ...f.policy.runtime, staticJson: [] } };
-  await put(f.directory, "src/TopicPages.tsx", 'export * from "./weekly";\n');
-  await put(f.directory, "data/group-research/corpus-sources.json", policy);
-  return { ...f, before, source, retainedPolicy: policy };
-}
-
-test("withdrawn page material remains an explicit offline source without changing the collected PR records", async t => {
-  const f = await retainedRuntimeFixture(t), built = await f.build();
-  assert.deepEqual(built.works.works, f.before.works.works);
-  assert.deepEqual(built.diagnostics.runtimeImportGraph.staticJson, []);
-  assert.ok(!built.diagnostics.runtimeImportGraph.modules.includes(f.source.path));
-  assert.deepEqual(built.diagnostics.retainedStaticJson, [f.source.path]);
-  assert.ok(built.manifest.inputs.some(input => input.path === f.source.path && input.role === "topic_material"));
-  const policyPath = "data/group-research/corpus-sources.json";
-  await put(f.directory, policyPath, { ...f.retainedPolicy, retainedStaticJson: [] });
-  await assert.rejects(f.build(), /not consumed by a declared runtime import/);
-  await put(f.directory, policyPath, f.retainedPolicy);
-  await put(f.directory, "src/TopicPages.tsx",
-    'import data from "../materials/kv_research.json";\nexport * from "./weekly";\n');
-  await assert.rejects(f.build(), /Runtime JSON whitelist drift/);
-});
-
-test("retained JSON declarations reject duplicate, overlapping, malformed, or unadapted sources", async t => {
-  const f = await retainedRuntimeFixture(t), policyPath = "data/group-research/corpus-sources.json";
-  for (const [retainedStaticJson, expected] of [
-    [[f.source.path, f.source.path], /Duplicate retained JSON/],
-    ["materials/kv_research.json", /explicit retained JSON whitelist/],
-    [["../outside.json"], /repository-relative path/],
-    [["materials/code.ts"], /must be a JSON file/],
-    [[f.source.path, "materials/unadapted.json"], /Retained JSON lacks a source adapter/],
-  ]) {
-    await put(f.directory, policyPath, { ...f.retainedPolicy, retainedStaticJson });
-    await assert.rejects(f.build(), expected);
-  }
-  await put(f.directory, "src/TopicPages.tsx",
-    'import data from "../materials/kv_research.json";\nexport * from "./weekly";\n');
-  await put(f.directory, policyPath, { ...f.policy, retainedStaticJson: [f.source.path] });
-  await assert.rejects(f.build(), /Retained JSON is also a runtime import/);
-});
-
-test("retained material still requires a readable valid JSON document", async t => {
-  const f = await retainedRuntimeFixture(t);
-  await put(f.directory, f.source.path, "{");
-  await assert.rejects(f.build(), /Cannot read JSON/);
-  await rm(path.join(f.directory, f.source.path));
-  await assert.rejects(f.build(), /Cannot read JSON/);
-});
-
 test("actual runtime imports and exact nonrecursive glob define the topic source boundary; type-only imports are ignored", async t => {
   const f = await runtimeFixture(t), built = await f.build();
   assert.deepEqual(built.diagnostics.runtimeImportGraph.staticJson, ["materials/kv_research.json"]);
@@ -500,15 +447,9 @@ test("real current site corpus retains the known PR sources and prerequisite wit
   assert.equal(source.mainWorkId, "github:vllm-project/vllm#65103");
   assert.equal(source.referenceKind, "prerequisite");
   assert.ok(!dependency.observations.some(row => row.role === "daily_main"));
-  const retainedKv = ["kv-cache-study", "kv-community", "kv-overview", "kv-research", "kv-synthesis", "kv-weekly"]
-    .map(name => "src/pages/" + name + ".json");
-  assert.deepEqual(built.diagnostics.retainedStaticJson, retainedKv);
-  for (const file of retainedKv) {
-    assert.ok(built.manifest.inputs.some(input => input.path === file && input.role === "topic_material"));
-    assert.ok(!built.diagnostics.runtimeImportGraph.modules.includes(file));
-  }
-  assert.ok(built.works.works.some(work => work.observations.some(row => row.topicId === "kv-cache")));
-  assert.ok(!built.diagnostics.runtimeImportGraph.modules.some(file => /^src\/pages\/(?:Kv|kv-)/.test(file)));
+  assert.ok(!built.manifest.inputs.some(input => /^src\/pages\/kv-/.test(input.path)));
+  for (const work of built.works.works) for (const observation of work.observations)
+    assert.ok(!observation.href.startsWith("/topics/kv-cache"), observation.href);
   for (const range of ["1-2", "3-4", "5-6"])
     assert.ok(built.manifest.inputs.some(input => input.path === "src/pages/aclgraph-data/problems-" + range + ".json"));
   assert.ok(built.manifest.inputs.every(input => !path.isAbsolute(input.path) && /^[a-f0-9]{64}$/.test(input.sha256)));
