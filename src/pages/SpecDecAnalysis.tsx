@@ -59,7 +59,6 @@ function EvidenceMeta({ card }: { card: SpecDecEvidence }) {
   return <span className="sd-card-meta">
     <span>{card.kind === "paper" ? "论文" : "工程 PR"}</span>
     {card.venue && <span>{card.venue}</span>}
-    {card.readDepth && <span>{card.readDepth}</span>}
     {card.status && <span data-status={card.status}>{card.status}</span>}
   </span>;
 }
@@ -165,7 +164,7 @@ export default function SpecDecAnalysis() {
       <div className="sd-analysis-gap">{([["背景（痛点与场景）", problem.background], ["相关工作与现有局限", problem.limitations], ["研究机会", problem.opportunity]] as const).map(([title, body], index) =>
         <div key={title}><p className="specdec-guide-eyebrow">0{index + 1}</p><h3>{title}</h3>{body.split("\n\n").map((paragraph, i) => <p key={i}>{referencedParagraph(paragraph, problem.evidence)}</p>)}</div>)}</div>
       {problem.id === "history" && <p><Link to="/group-mods/diffspec?view=compare">相关组内 MOD：DiffSpec ↗</Link></p>}
-      <details className="sd-baselines"><summary>官方实现与工程基线（{specDecBaselineSources[problem.id]?.length ?? 0}）</summary>
+      <details className="sd-baselines"><summary>官方文档与公开实现（{specDecBaselineSources[problem.id]?.length ?? 0}）</summary>
         {(specDecBaselineSources[problem.id] ?? []).map(source => <div key={source.href}><a href={source.href} target="_blank" rel="noreferrer">{source.title} ↗</a><p>{source.note}</p></div>)}
       </details>
       {(["paper", "pr"] as const).map(value => {

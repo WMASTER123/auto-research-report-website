@@ -27,10 +27,10 @@ export const specDecEvidence = {
     "summary": "自适应候选长度与提前停止。",
     "problem": "固定候选长度对易预测与难预测前缀付出相同的草稿计算，继续预测的边际收益可能低于新增前向成本。",
     "method": "把停止草稿生成建模为马尔可夫决策过程，利用候选质量预测决定继续还是交给目标验证。",
-    "outcome": "适合逐步草稿的提前停止；理论决策建立在每次 draft/target 前向耗时为常数等假设上。共享批预算、变长 graph 和 MoE 成本需另行建模。",
-    "locator": "综述 §6：停止决策与配置选择",
+    "outcome": "Llama-2-chat 7B/70B 上，Alpaca、GSM8K、HumanEval 分别为2.04×、2.26×、2.23× AR；相对固定候选投机基线分别额外提升7.2%、9.4%、11.1%。使用训练出的接受预测头，理论阈值依赖前向成本等假设；不直接涵盖批内共享预算。",
+    "locator": "arXiv v3 · Abstract、MDP 与实验章节",
     "venue": "arXiv 2024",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Kaixuan Huang",
       "Xudong Guo",
@@ -45,10 +45,10 @@ export const specDecEvidence = {
     "summary": "从专家权重字节与内核带宽解释 MoE 最优草稿长度。",
     "problem": "MoE 验证扩大 token 行数时可能访问更多不同专家；最优草稿长度不能只由接受率推导。",
     "method": "将激活专家的去重权重字节、每专家行数与 grouped kernel 有效带宽联系起来，分析草稿长度对权重复用和验证时间的影响。",
-    "outcome": "揭示减少请求权重字节不一定加快内核：有效带宽也可能下降。逻辑字节量不是实测 HBM traffic，也不包含跨 rank 通信与排队。",
-    "locator": "综述 §7：模型架构与专家权重访问",
+    "outcome": "作者在 llama.cpp Metal/CUDA 和 MLX-LM 中测量去重与逐槽专家 kernel：去重路径有效带宽比为0.32–0.75，通常需5–8行才有优势，也可能始终无收益。12种配置的交叉点有10种预测误差不超过1行；多数预测在测量后计算，不能据此保证在线预测精度。逻辑字节不等同 HBM 实测流量。",
+    "locator": "arXiv v1 · Abstract、专家字节与带宽模型",
     "venue": "arXiv 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Yuzheng Lan"
     ],
@@ -61,10 +61,10 @@ export const specDecEvidence = {
     "summary": "置信估计与半自回归草稿。",
     "problem": "块并行草稿忽略后续位置对实际前序候选的条件依赖；固定验证全块还可能浪费高并发下的 target 工作。",
     "method": "并行主干产生表示，再以轻量 Markov 顺序头条件化于实际前序 token；自适应验证结合前缀接受估计和实测成本选择预算。",
-    "outcome": "兼顾主干并行和候选相关性，但 Markov 头、LM Head 与概率缓存仍有顺序成本。附录 A 给出事后选择候选导致随机采样偏差的反例。",
-    "locator": "§§3、5、Appendix A",
+    "outcome": "DeepSeek-V4 真实线上流量中，相对生产 MTP-1 基线，在匹配吞吐下每用户生成速度提升60–85%。该结果来自草稿架构与置信验证调度的组合；Markov 精化仍有顺序成本。Appendix A 展示事后候选筛选可能引入随机采样偏差。",
+    "locator": "§§3、5、Appendix A；Abstract",
     "venue": "arXiv 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Xin Cheng",
       "Xingkai Yu",
@@ -126,7 +126,7 @@ export const specDecEvidence = {
     "outcome": "Qwen3-14B、8×H100、DFlash2、ShareGPT 纯解码，同主干联合分配消融最高 1.37× 吞吐（图8a）。需计入估计器和控制开销；低负载不必然获益，greedy 结果不自动证明随机模式的精确性。",
     "locator": "§§4、6、Fig. 8a、Appendix C",
     "venue": "arXiv 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Jaeyong Song",
       "Daniel Wang",
@@ -147,7 +147,7 @@ export const specDecEvidence = {
     "outcome": "Qwen3-30B-A3B、A100 80GB、单请求 greedy，EAGLE-3 176.34→EVICT 202.82 tok/s；AR 144.46。长度曲线是平均代价代理，无法独立反映不同专家集合及多 rank 等待；批量结果另有设置。",
     "locator": "§§2–4、Tables 1–2、Appendix C.4",
     "venue": "Findings EMNLP 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Lehan Pan",
       "Ziyang Tao",
@@ -168,7 +168,7 @@ export const specDecEvidence = {
     "outcome": "Qwen3.6-35B-A3B、A100、SPEED-Bench、greedy、同 DFlash，1.37→1.83× AR；近似轮次 23.0→16.3 ms、每轮输出 4.79→4.57。收益包含预算和恢复，不能直接相加；四客户端实验采用统一验证长度。",
     "locator": "§§3.2–4.4、Tables 1/3、Appendix E.7",
     "venue": "arXiv 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Haiyu Wang",
       "Sai Qian Zhang",
@@ -226,10 +226,10 @@ export const specDecEvidence = {
     "summary": "批内不规则状态与 Hybrid 验证。",
     "problem": "矩形、右对齐批处理在各请求接受长度不同后，位置编号、mask 与 KV 可能失去同步，导致错误序列。",
     "method": "EQSPEC 重新对齐序列与缓存以适应不同长度；EXSPEC 将同长度请求分组，降低重新对齐开销。区分状态错误与批相关浮点差异。",
-    "outcome": "在论文的 batch-size-one greedy 参考下比较一致性。EQSPEC 需要承担对齐成本，EXSPEC 约束组批；其一致性结果不能直接解释为递推恢复算子或随机采样保证。",
-    "locator": "§§2–4、Tables 2/4",
+    "outcome": "SpecBench 三个模型族，EXSPEC 在 batch8 达到3×吞吐、95%相对普通解码 exact match；作者将剩余差异归因于浮点非确定性。EQSPEC 付出对齐成本，EXSPEC 约束组批；不能将 greedy 一致性直接解释为随机分布等价。",
+    "locator": "Abstract、§§2–4、Tables 2/4",
     "venue": "Findings EMNLP 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Ranran Haoran Zhang",
       "Soumik Dey",
@@ -248,9 +248,9 @@ export const specDecEvidence = {
     "problem": "Hybrid Attention 树验证中逐节点递推存在串行依赖，保存每个节点完整矩阵状态也消耗大量内存。",
     "method": "将 gated delta 递推改写为祖先掩码下的三角系统，按值通道分块并行计算，保存紧凑因子并只重建接受路径。",
     "outcome": "作者报告 tree-verify kernel 3.4–7.7×、离线解码最高 4.72× AR（不同层级）。Qwen3.5-9B 相对 FP64 参考，Twig 状态最大 NRMSE 4.42×10⁻⁷；有限精度、树深和资源占用决定适用性。",
-    "locator": "综述 §§4–5、§7；Awesome Twig v2 条目",
+    "locator": "arXiv v2 · §§4–5、§7",
     "venue": "arXiv 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Li Wang",
       "Yi Su",
@@ -291,7 +291,7 @@ export const specDecEvidence = {
     "outcome": "论文摘要报告batch256四种混合模型标准解码相对tuned vLLM 1.20–1.47×，两种120B级模型投机吞吐约1.8× vLLM SpecDec；主导状态流量约减半。回放输入、刷新周期与精度契约仍需计入，不是纯回滚加速。",
     "locator": "Abstract、§§3–5",
     "venue": "arXiv 2026",
-    "readDepth": "既有原文核查",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Ze-Wei Liou",
       "Harris Nover",
@@ -352,10 +352,10 @@ export const specDecEvidence = {
     "summary": "原生 MTP 的有界历史注意力。",
     "problem": "百万 token 历史下，原生 MTP 的全上下文注意力可能比轻量 Hybrid target 的验证更昂贵。",
     "method": "草稿只读取近期窗口及 attention sink，目标仍使用完整上下文；紧凑环形 KV 进一步回收草稿侧物理存储，而不仅减少注意力读。",
-    "outcome": "作者百万上下文、六次草稿前向的成本分解：草稿耗时为目标验证的 61%–102%，连固定管理开销为92%–138%；Qwen-35B 紧凑缓存多容纳一个百万 token 请求。环形缓存实现依赖 Triton 草稿后端，窗口可能影响接受率。",
-    "locator": "综述 §§3、5、7：长上下文成本分解",
+    "outcome": "作者在 SGLang 单 GPU、三种混合模型、1M context 上报告每 decode step 相对原生 MTP 成本下降28–44%，移除约99%草稿 KV 条目；紧凑 ring buffer 回收的部分约占总 KV 7.7–11%。仅在接受长度匹配时可将轮次成本改善等同每 token 时延改善。",
+    "locator": "arXiv v2 · Abstract、million-token context evaluation",
     "venue": "arXiv 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Alagappan Valliappan"
     ],
@@ -369,9 +369,9 @@ export const specDecEvidence = {
     "problem": "Agent 长历史不断引入外部观测，传统草稿独立历史 KV 增长且接受率可能下降。",
     "method": "以目标模型局部上下文特征替代独立历史 KV，训练局部并行预测器与轻量顺序头；利用目标已经编码的历史信息预测。",
     "outcome": "Qwen3-4B、H800、AgentLongBench、块7，DFlash/DLite 接受长度1.14/2.51，相对 AR 0.95/2.07×（表3）。结构和训练同时变化；同训练条件的无历史、128/512窗口对照更适合归因历史接口。",
-    "locator": "Table 3；综述 §§3、7",
+    "locator": "Table 3",
     "venue": "arXiv 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Jiaming Xu",
       "Hanzhen Wang",
@@ -394,9 +394,9 @@ export const specDecEvidence = {
     "problem": "多 Agent 批推理中轨迹片段之间的重复性不同，跨语义段匹配及统一草稿长度可能造成大量无效候选。",
     "method": "按应用工作流语义片段隔离检索缓存，依据 Agent-level redundancy 为各请求分配草稿长度，使共享预算集中到可复用的延续。",
     "outcome": "Qwen3-8B 代码 Agent 消融：仅结构隔离、仅冗余分配、联合机制分别为1.25、1.10、1.30× AR 整体输出率。MiMo-7B USACO 任务 AR/MTP/AgentSpec 约2572/1875/3319 tok/s；指标为整段任务速率，不是 SLO goodput。",
-    "locator": "Table 3；综述 §§6–7",
+    "locator": "Table 3",
     "venue": "EMNLP 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Xin Wang",
       "Ziming Miao",
@@ -414,11 +414,11 @@ export const specDecEvidence = {
     "href": "https://aclanthology.org/2026.emnlp-main.2311/",
     "summary": "上下文不对称推测解码。",
     "problem": "Agent 历史长且持续变化，较大验证模型的完整上下文访问昂贵。",
-    "method": "小模型保留较完整历史，大模型使用压缩历史，通过 logits 融合和散度感知控制组合两侧预测。",
-    "outcome": "通过改变验证侧上下文换取效率；相对于完整上下文原目标，其条件分布和质量契约已发生变化。需以任务质量和输出保真性评价，不能归入保持完整目标的精确采样对比。",
-    "locator": "综述 §§4、7–8",
+    "method": "轻量草稿读取完整输入，目标验证器读取压缩上下文；用 contrastive δ-fusion 与 divergence-aware gate 融合输出。",
+    "outcome": "作者报告平均保留约90%完整上下文准确率，独立文本能力评测吞吐1.3–1.7×、计算成本为0.2–0.3×。目标参照分布已改变，是质量—效率折中，不是相对原完整目标的严格无损加速。",
+    "locator": "EMNLP 2026 · Abstract",
     "venue": "EMNLP 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Sheng Liang",
       "Yongyue Zhang",
@@ -438,9 +438,9 @@ export const specDecEvidence = {
     "problem": "额外神经草稿的前向及权重驻留可能抵消推测收益，而代码和文本存在可检索的重复延续。",
     "method": "从检索库匹配当前后缀，组织候选延续为 trie，由目标模型验证有效路径，无需神经草稿。",
     "outcome": "单 A6000、HumanEval one-shot greedy，CodeLlama-7B 为11.82 ms/token，对照辅助模型推测15.90；13B 为19.53 对19.39，未获益。扩大检索库可提高进度但增加存储与查询耗时。",
-    "locator": "综述 §3：检索式草稿",
+    "locator": "原始论文 · 方法与评测",
     "venue": "NAACL 2024",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Zhenyu He",
       "Zexuan Zhong",
@@ -460,7 +460,7 @@ export const specDecEvidence = {
     "outcome": "Llama-3.1-8B、8×A100、PG-19、greedy，Fig.6 展示较长上下文可使稀疏 KV 自推测重新获得收益。固定生成长度及调优 lookahead 的结果不能直接给出其他设备的并发阈值。",
     "locator": "§§3–5.1、Fig. 6",
     "venue": "ICLR 2025",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Ranajoy Sadhukhan",
       "Jian Chen",
@@ -481,11 +481,11 @@ export const specDecEvidence = {
     "href": "https://aclanthology.org/2026.acl-long.83/",
     "summary": "有界草稿 KV 与位置/验证处理。",
     "problem": "长历史下额外草稿自注意力缓存与候选共享历史验证增加内存访问。",
-    "method": "用局部窗口限制草稿自身 KV，利用目标上下文特征；调整位置索引，并将验证中共享历史注意力与局部候选注意力分开。",
-    "outcome": "草稿 KV 容量可随窗口而非全部历史增长；仍需目标历史计算并满足候选位置与 mask 语义。性能取决于草稿信息是否足够及目标历史访问成本。",
-    "locator": "§3、Appendix C",
+    "method": "使用常量大小草稿 KV、缓解训练/推理位置失配的新位置索引，以及合并共享前缀计算和树注意力的 attention aggregation。",
+    "outcome": "五个长上下文理解数据集相对强 Flash Attention 基线最高3.26×；QwQ 四个数学推理任务墙钟时长缩短至约1/2.34。三个机制同时改变，不能全部归因于草稿 KV 窗口。",
+    "locator": "ACL 2026 · Abstract、§3、Appendix C",
     "venue": "ACL 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Penghui Yang",
       "Cunxiao Du",
@@ -603,9 +603,9 @@ export const specDecEvidence = {
     "problem": "草稿预测目标下一层特征的约束及训练时真实特征与推理时预测特征的差异，限制 token 对齐。",
     "method": "解除特征预测约束，直接训练 token 预测；融合目标多层特征，并在训练时使用草稿自身中间表示（training-time test）。",
     "outcome": "Llama-3.1-8B-Instruct、MT-Bench，EAGLE-2 每轮平均输出4.05，解除约束5.37，多层融合6.13（原文接受长度）。需要匹配训练数据与目标特征；不等同于消除逐步草稿成本。",
-    "locator": "§§3–4；综述 §3 消融",
+    "locator": "§§3–4",
     "venue": "NeurIPS 2025",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Yuhui Li",
       "Fangyun Wei",
@@ -624,7 +624,7 @@ export const specDecEvidence = {
     "outcome": "作者报告特定模型与任务超过6× AR、最高2.5× EAGLE-3加速比；§5比较不同EAGLE-3树预算、并发及长上下文。目标特征注入、训练、宽度同时影响结果；默认4K训练草稿在8K–32K接受退化。",
     "locator": "§§3.2、4.1、5.3–5.5；ICML正式摘要",
     "venue": "ICML 2026",
-    "readDepth": "既有原文核查",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Jian Chen",
       "Yesheng Liang",
@@ -656,7 +656,7 @@ export const specDecEvidence = {
     "outcome": "作者§5.2/5.3报告SGLang client throughput Qwen3-4B最高+12.3%、8B +8.6%，H100 B1 Markov walk最高11.6×（不同分母）。融合与驻留分开消融；大词表部分驻留、INT8提议概率和寄存器溢出影响收益；公开集成补丁依赖非公开fork。",
     "locator": "§§5.2–5.7；作者 dspark-markov-walk README",
     "venue": "arXiv 2026",
-    "readDepth": "既有原文核查",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Xinwei Qiang",
       "Ziyi Xu",
@@ -715,10 +715,10 @@ export const specDecEvidence = {
     "summary": "在线 bandit 配置选择。",
     "problem": "不同草稿配置的收益随生成任务变化，预先选择固定配置可能无法适应在线输入。",
     "method": "将推测配置作为 bandit 动作，用实际反馈更新 UCBSpec 或 EXP3Spec 的选择策略，无需额外接受率预测头。",
-    "outcome": "给出特定奖励模型下相对固定配置的 stopping-time regret 上界；这里的停止时间为推测子程序调用次数，并非不同配置的 wall-clock。需额外计入在线探索、资源及 graph 切换。",
-    "locator": "综述 §6：在线配置选择",
+    "outcome": "LLaMA3 与 Qwen2 多任务评测中，作者报告接近模拟 serving 场景的最佳超参数 oracle 吞吐；停止时间 regret 的单位是投机子程序调用次数，不是 wall-clock。仍需计入探索及资源/graph 切换成本。",
+    "locator": "ICML 2025 · Abstract、stopping-time regret analysis",
     "venue": "ICML 2025",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Yunlong Hou",
       "Fengzhuo Zhang",
@@ -767,7 +767,7 @@ export const specDecEvidence = {
     "outcome": "Llama-3.1-70B、4×A100、Llama-3.2-1B 草稿、混合 TPOT SLO，作者相对最佳所测基线最高1.9× TPOT 达标 goodput。该口径不含 TTFT 约束，不能与普通吞吐直接比较。",
     "locator": "§6、Figs.8–9",
     "venue": "EuroSys 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Zikun Li",
       "Zhuofu Chen",
@@ -812,10 +812,10 @@ export const specDecEvidence = {
     "summary": "统一且多样化的推测解码评测。",
     "problem": "单一任务或随机合成输入的接受率可能掩盖真实生成内容、历史和负载差异。",
     "method": "分别组织语义多样性与吞吐评测任务，扫描上下文长度、批大小和推测配置，提供统一比较入口。",
-    "outcome": "适用于建立多任务、多工作点的评测矩阵；指标需配合实际验证行、阶段耗时、设备和采样设置，benchmark 本身不是推测加速算法。",
-    "locator": "综述 §7：评价方法",
+    "outcome": "构建语义多样性定性 split 和跨并发吞吐 split，对接 vLLM/TensorRT-LLM。作者展示合成输入高估实际吞吐、最优 K 随 batch 改变以及词表剪枝的任务偏差；该基准用于评测，不是加速算法。",
+    "locator": "ICML 2026 · Abstract、benchmark design",
     "venue": "ICML 2026",
-    "readDepth": "既有综述证据",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Talor Abramovich",
       "Maor Ashkenazi",
@@ -928,7 +928,7 @@ export const specDecEvidence = {
     "outcome": "在相同条件前缀与实际 proposal law 下保持目标分布；不是任意动态候选筛选的通用证明。",
     "locator": "§§2–3、Algorithm 1",
     "venue": "ICML 2023",
-    "readDepth": "既有原文核查",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Yaniv Leviathan",
       "Matan Kalman",
@@ -943,17 +943,17 @@ export const specDecEvidence = {
     "summary": "利用联合块概率改进接受和修正。",
     "problem": "逐 token 拒绝规则的局部决策限制同轮输出，即使目标已计算候选块分布。",
     "method": "利用多个位置的条件概率选择接受长度并构造匹配的残差修正。",
-    "outcome": "在固定长度迭代和论文提议条件下期望接受长度不低于逐 token 验证，并保持目标分布；不是任意树和动态筛选的通用最优证明。",
-    "locator": "§§3–6、Theorems 1–2、Table 2",
+    "outcome": "作者在多任务中相对标准逐 token 验证报告5–8%墙钟加速；固定长度迭代与给定提议条件下，期望输出长度不低于逐 token 验证并保持目标分布。不是任意树或动态筛选下的最优证明。",
+    "locator": "Abstract、§§3–6、Theorems 1–2、Table 2",
     "venue": "ICLR 2025",
-    "readDepth": "既有原文核查",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Ziteng Sun",
       "Uri Mendlovic",
       "Yaniv Leviathan",
       "Asaf Aharoni",
-      "Jae Hun Ro",
       "Ahmad Beirami",
+      "Jae Hun Ro",
       "Ananda Theertha Suresh"
     ],
     "fullTitle": "Block Verification Accelerates Speculative Decoding"
@@ -965,10 +965,10 @@ export const specDecEvidence = {
     "summary": "共享祖先的候选树与路径验证。",
     "problem": "单链首次不匹配后无法利用其他延续，独立多链重复前缀计算。",
     "method": "将候选合并为 token tree，按祖先关系构造 attention mask 并共享前缀；分别定义贪心与多步随机验证。",
-    "outcome": "提高覆盖能力，但节点数、树 mask、接受路径 KV 提交均有成本；随机模式依赖实际分支提议分布。",
-    "locator": "§§3–4、Algorithm 2",
+    "outcome": "论文相对既有分布式 serving 系统报告1.5–2.8×、offloading 系统2.6–3.5×；候选共享前缀减少重复计算，仍需承担树 mask、KV 路径提交和分支验证成本。不同系统及硬件不能直接比较。",
+    "locator": "Abstract、§§3–4、Algorithm 2",
     "venue": "ASPLOS 2024",
-    "readDepth": "既有原文核查",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Xupeng Miao",
       "Gabriele Oliaro",
@@ -998,7 +998,7 @@ export const specDecEvidence = {
     "outcome": "L40 offloading Llama2-70B 达0.56 s/token，对作者优化 offload AR 基线5.6 s/token；该量级依赖 offloading，不是常驻设备在线吞吐收益。",
     "locator": "§3、Evaluation / Offloading",
     "venue": "NeurIPS 2024",
-    "readDepth": "既有原文核查",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Zhuoming Chen",
       "Avner May",
@@ -1020,7 +1020,7 @@ export const specDecEvidence = {
     "outcome": "Qwen3.5-4B/9B batch1，作者报告比DFlash最高+41.5%、DDTree +15.1%，主表块长度不同。匹配64节点/23位置消融：仅边缘分数515、完整方法554 tok/s、单权重PMI 550，分叉权重增量尚不显著。树构建免额外训练，不代表DFlash无训练。",
     "locator": "v1 §§4–5、Tables 1–2",
     "venue": "arXiv 2026",
-    "readDepth": "既有原文核查",
+    "readDepth": "论文机制与实验",
     "authors": [
       "Zhicheng Zheng",
       "Cheng Zhang",
@@ -1053,8 +1053,8 @@ export const specDecEvidence = {
     "summary": "按草稿实际访问分布改善目标对齐。",
     "problem": "一般语言建模训练与投机草稿访问的前缀和采样分布不完全一致。",
     "method": "使用草稿 on-policy 数据蒸馏，针对任务及解码策略选择散度函数。",
-    "outcome": "对齐方法需要匹配任务和解码策略；训练后草稿成本、目标版本变化与实际 Serving 仍需分别评价。",
-    "locator": "官方会议摘要",
+    "outcome": "作者报告在标准任务中相对普通 speculative decoding 提升10–45%，覆盖 greedy 与非贪心采样。另有6–10×加速组合包含目标模型蒸馏及质量折中，不是保持同一目标的独立草稿收益。",
+    "locator": "ICLR 2024 · Abstract",
     "venue": "ICLR 2024",
     "readDepth": "摘要核查",
     "authors": [
@@ -1075,9 +1075,9 @@ export const specDecEvidence = {
     "href": "https://arxiv.org/abs/2611.14399",
     "summary": "直接优化实际随机采样的期望接受长度。",
     "problem": "逐位置 token loss 或代理块目标未必优化真实 propose-and-accept 前缀生存率。",
-    "method": "用目标采样轨迹估计真实接受路径权重，构造面向期望接受长度的训练目标。",
-    "outcome": "作者 Qwen3.6-35B-A3B + Domino、9个任务子集和5个种子进行loss-level对照，随机 serving 接受长度优于WTV/VSD/DBLast/static LK；接受长度不等于吞吐。",
-    "locator": "Abstract、controlled loss comparison",
+    "method": "从已接受分支的条件路径推导真实期望接受长度，使用 path weights 消除代理目标估计偏差，Rao–Blackwellization 减小方差。",
+    "outcome": "固定 Qwen3.6-35B-A3B 目标与 Domino 草稿结构、推理过程，9个任务子集、5个种子的随机 serving 接受长度优于 WTV/VSD/DBLast/static LK。仅改变训练 loss；结果不等于端到端吞吐提升。",
+    "locator": "arXiv · Abstract、controlled loss comparison",
     "venue": "arXiv 2026",
     "readDepth": "摘要核查",
     "authors": [
@@ -1092,8 +1092,8 @@ export const specDecEvidence = {
     "summary": "利用词表局部性降低草稿输出投影成本。",
     "problem": "大词表 LM Head 投影在多步草稿中重复执行，局部候选通常只需要少量词元。",
     "method": "按上下文构造紧凑草稿词表，用异步 gather 与设备驻留状态降低选择和搬运开销。",
-    "outcome": "改变草稿有效词表和执行成本；随机 verifier 必须使用实际提议分布。词表选择命中率、更新代价与目标完整词表语义均需控制。",
-    "locator": "官方会议摘要",
+    "outcome": "作者报告动态词表平均缩小超过40×至不足3K，无需额外训练；draft time 平均下降51.6%，七任务相对 EAGLE-2/3 端到端1.17–1.29×。收益来自词表选择与访存实现组合；随机验证必须匹配实际草稿分布。",
+    "locator": "ICML 2026 · Abstract",
     "venue": "ICML 2026",
     "readDepth": "摘要核查",
     "authors": [
@@ -1103,7 +1103,8 @@ export const specDecEvidence = {
       "Chenghua Wang",
       "Mengwei Xu",
       "Yun Ma"
-    ]
+    ],
+    "fullTitle": "NanoSpec"
   },
   "paper:Saguaro": {
     "kind": "paper",
@@ -1126,14 +1127,27 @@ export const specDecEvidence = {
   "paper:WISP": {
     "kind": "paper",
     "title": "WISP",
-    "href": "https://arxiv.org/abs/2601.11652",
+    "href": "https://arxiv.org/abs/2601.11652v2",
     "summary": "异构端云草稿与云端验证批调度。",
     "problem": "边缘草稿和云端目标解耦后，通信、验证干扰及 SLO 成为独立成本。",
     "method": "联合动态草稿控制、验证时间估计器和 SLO-aware batching。",
-    "outcome": "端云分布式 serving 不等同单机 TP/EP；可借鉴跨设备调度，不能把其网络结果当作集合通信优化。",
-    "locator": "Abstract、系统设计",
-    "venue": "SIGMETRICS 2026",
-    "readDepth": "摘要核查"
+    "outcome": "作者报告相对中心化服务和 SLED，系统容量分别最高2.1×、4.1×，goodput 分别最高1.94×、3.7×。这是端云网络与验证调度条件下的结果，不能当作 TP/EP collective 优化证据。",
+    "locator": "arXiv v2 · Abstract；DOI 10.1145/3805653",
+    "venue": "PACM/POMACS 2026 (SIGMETRICS)",
+    "readDepth": "摘要核查",
+    "authors": [
+      "Xiangchen Li",
+      "Jiakun Fan",
+      "Qingyuan Wang",
+      "Dimitrios Spatharakis",
+      "Saeid Ghafouri",
+      "Hans Vandierendonck",
+      "Deepu John",
+      "Bo Ji",
+      "Ali R. Butt",
+      "Dimitrios S. Nikolopoulos"
+    ],
+    "fullTitle": "WISP: Waste- and Interference-Suppressed Distributed Speculative LLM Serving at the Edge via Dynamic Drafting and SLO-Aware Batching"
   },
   "paper:EfficientRollout": {
     "kind": "paper",
@@ -1142,10 +1156,23 @@ export const specDecEvidence = {
     "summary": "适应持续更新的 RL policy 与长尾 rollout。",
     "problem": "训练中的 policy 不断更新，固定 drafter 会漂移；rollout 批次逐渐缩小。",
     "method": "从当前 policy 构造量化自草稿，结合 batch/length-aware toggle 与接受反馈调整长度。",
-    "outcome": "既有文献筛选记录作者8×A100、VeRL+vendored vLLM设置报告rollout latency最高−19.6%、RL端到端−12.7%；训练吞吐不等于在线 goodput。",
-    "locator": "作者论文及既有筛选记录，待复核实验表",
+    "outcome": "相对加速 AR rollout 基线，作者报告 rollout 时延最高下降19.6%、RL 端到端时延最高下降12.7%，最终训练质量保持。目标 policy 不断变化与 active batch 缩小是该场景的特点，不等于普通在线服务 goodput。",
+    "locator": "arXiv · Abstract",
     "venue": "arXiv 2026",
-    "readDepth": "既有筛选"
+    "readDepth": "既有筛选",
+    "authors": [
+      "Minseo Kim",
+      "Minjae Lee",
+      "Seunghyuk Oh",
+      "Kevin Galim",
+      "Donghoon Kim",
+      "Coleman Hooper",
+      "Harman Singh",
+      "Amir Gholami",
+      "Hyung Il Koo",
+      "Wonjun Kang"
+    ],
+    "fullTitle": "EfficientRollout: System-Aware Self-Speculative Decoding for RL Rollouts"
   },
   "vllm-ascend#23324": {
     "kind": "pr",
@@ -1362,6 +1389,40 @@ export const specDecEvidence = {
     "outcome": "240 turns 的 MT-Bench/HumanEval-style prompts，fused 路径相对 teacher-only greedy 平均 1.27×，作者报告 p99 2.46×；整套实现结果不能拆成单算子收益，也未证明随机采样语义。",
     "locator": "arXiv abstract · §§3–5",
     "readDepth": "原文摘要核验"
+  },
+  "paper:DDTree": {
+    "kind": "paper",
+    "title": "DDTree",
+    "fullTitle": "Accelerating Speculative Decoding with Block Diffusion Draft Trees",
+    "href": "https://arxiv.org/abs/2604.12989v1",
+    "venue": "arXiv 2026",
+    "authors": [
+      "Liran Ringel",
+      "Yaniv Romano"
+    ],
+    "summary": "用块草稿边缘分布构造候选树。",
+    "problem": "DFlash 并行预测整块但仅验证一条链，错失替代分支。",
+    "method": "对逐位置分布定义代理路径分数，以 best-first heap 在固定节点预算下选出前缀闭合树，用 ancestor-only mask 一次验证。",
+    "outcome": "扩展 DFlash 的候选覆盖空间；最优性针对代理分数与节点预算，未证明真实分支概率或任意负载的墙钟最优。是 DForkTree 的直接比较对象。",
+    "locator": "arXiv v1 · Abstract、§4.1–4.2、Propositions 1–2",
+    "readDepth": "原文摘要核查"
+  },
+  "paper:Wavefront": {
+    "kind": "paper",
+    "title": "Wavefront",
+    "fullTitle": "Wavefront: Low-Rank Drafting with Parallel Causal Refinement for Speculative Decoding",
+    "href": "https://arxiv.org/abs/2611.31638",
+    "venue": "arXiv 2026",
+    "authors": [
+      "Huy Huu Nguyen",
+      "Xin Huang"
+    ],
+    "summary": "低秩基础预测与并行因果精化。",
+    "problem": "DSpark 顺序修正头经常覆盖原始预测，完整 LM Head 的高成本基础预测仍需执行；修正沿位置传播。",
+    "method": "以学习的低秩 base 替代完整 LM Head，修正头读取块内全部前缀，使用固定次数 Jacobi 并行精化，配合 CUDA Graph 与融合 kernel。",
+    "outcome": "Qwen3-8B 上相对 xPress、DSpark、DFlash 平均吞吐分别+2.6%、+10.7%、+23.6%；Qwen3.8-27B 相对 DFlash2、DSpark、xPress +7.6%、+10.6%、+5.0%。收益包含训练结构与执行优化，不能归因于 kernel 单项；作者评测延伸至 c32。",
+    "locator": "arXiv · Abstract、§3.2",
+    "readDepth": "原文摘要核查"
   }
 } satisfies Record<string, SpecDecEvidence>;
 

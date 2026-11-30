@@ -101,7 +101,7 @@ describe("SpecDec novice-to-research reading contract", () => {
     const evict = render("/topics/speculative-decoding?view=analysis&problem=distributed&card=paper%3AEVICT");
     expect(evict).toContain("176.34");
     expect(evict).toContain("分布式投机的通信契约与专家负载协调");
-    expect(analysis).toContain("官方实现与工程基线");
+    expect(analysis).toContain("官方文档与公开实现");
     expect(analysis).toContain("github.com/vllm-project/vllm/pull/70191");
     expect(analysis).toContain("Windowed-MTP");
     expect(analysis).toContain("SPEED-Bench");
@@ -120,6 +120,8 @@ describe("SpecDec novice-to-research reading contract", () => {
     for (const problem of specDecProblems) {
       expect(new Set(problem.evidence.map(card => card.id)).size).toBe(problem.evidence.length);
       expect(specDecBaselineSources[problem.id]?.length).toBeGreaterThan(0);
+      const resources = [...problem.evidence, ...specDecBaselineSources[problem.id]];
+      for (const source of resources) expect(source.href).not.toMatch(/github\.com\/(?:intellistream|vllm-hust)\//i);
     }
     for (const card of all) {
       expect(card.id).toBeTruthy();
