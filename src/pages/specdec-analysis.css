@@ -35,3 +35,15 @@
 .sd-card-detail a{font-size:.82rem}
 .sd-analysis-archive{display:flex;gap:1rem;flex-wrap:wrap;font-size:.85rem}
 @media(max-width:760px){.sd-analysis-gap,.sd-analysis-cards{grid-template-columns:minmax(0,1fr)}}
+
+/* Research prose needs a readable full-width column, not three narrow cards. */
+.sd-analysis-gap{display:flex;flex-direction:column;gap:0;margin:1.25rem 0}
+.sd-analysis-gap>div,.sd-analysis-gap>div:last-child{background:transparent;border:0;border-radius:0;padding:1.15rem 0;border-top:1px solid var(--border-default)}
+.sd-analysis-gap>div:first-child{border-top:0;padding-top:.25rem}
+.sd-analysis-gap>div>h3{font-size:1.04rem;font-weight:700;margin:.15rem 0 .7rem}
+.sd-analysis-gap>div>p:not(.specdec-guide-eyebrow){font-size:.94rem;line-height:1.9;margin:.65rem 0;max-width:100ch}
+.sd-analysis-gap>div:last-child{border-left:3px solid var(--brand-primary);padding-left:1rem}
+.sd-analysis-gap>div:last-child>h3{color:var(--brand-primary)}
+.sd-analysis-problem>h2{padding-bottom:.75rem;border-bottom:1px solid var(--border-default)}
+.sd-analysis-evidence>h3{margin-bottom:.75rem}
+@media(max-width:540px){.sd-analysis-gap>div>p:not(.specdec-guide-eyebrow){font-size:.9rem;line-height:1.8}}
