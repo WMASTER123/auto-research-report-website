@@ -447,7 +447,13 @@ test("real current site corpus retains the known PR sources and prerequisite wit
   assert.equal(source.mainWorkId, "github:vllm-project/vllm#65103");
   assert.equal(source.referenceKind, "prerequisite");
   assert.ok(!dependency.observations.some(row => row.role === "daily_main"));
-  assert.ok(!built.manifest.inputs.some(input => /^src\/pages\/kv-/.test(input.path)));
+  assert.deepEqual(built.manifest.inputs.filter(input => /^src\/pages\/kv-/.test(input.path)).map(input => input.path),
+    ["src/pages/kv-reuse-data.json", "src/pages/kv-reuse.ts"]);
+  const kvObservations = built.works.works.flatMap(work => work.observations)
+    .filter(row => row.href.startsWith("/topics/kv-reuse?"));
+  const kvCards = JSON.parse(await readFile(path.join(root, "src/pages/kv-reuse-data.json"), "utf8"));
+  assert.equal(kvObservations.length, kvCards.reduce((total, problem) => total + problem.prs.length, 0));
+  assert.ok(kvObservations.every(row => new URLSearchParams(row.href.split("?")[1]).has("card")));
   for (const work of built.works.works) for (const observation of work.observations)
     assert.ok(!observation.href.startsWith("/topics/kv-cache"), observation.href);
   for (const range of ["1-2", "3-4", "5-6"])
