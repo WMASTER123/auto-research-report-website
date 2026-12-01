@@ -16,6 +16,7 @@ import {
   type AclGraphProblem,
 } from "./aclgraph-analysis";
 import AclGraphCardModal, { AclGraphBadge, isAclGraphVenueRedundant, type AclGraphModalNavScope } from "./AclGraphCardModal";
+import type { Entry } from "./TopicPages";
 import "./aclgraph-analysis.css";
 
 export type AclGraphCardFilter = "all" | "paper" | "pr";
@@ -78,7 +79,12 @@ function SummaryCard({ card, onOpen }: { card: AclGraphCard; onOpen: () => void 
   </button>;
 }
 
-export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS }: { problems?: readonly AclGraphProblem[] }) {
+export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading, repositorySummary, dailyEntries }: {
+  problems?: readonly AclGraphProblem[];
+  heading?: string;
+  repositorySummary?: string;
+  dailyEntries?: readonly Pick<Entry, "workId" | "day" | "version" | "number">[];
+}) {
   const [query, setQuery] = useSearchParams();
   const [kindFilter, setKindFilter] = useState<AclGraphCardFilter>("all");
   const [keyword, setKeyword] = useState("");
@@ -90,6 +96,8 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS }: { pro
   const visibleCards = filteredProblems.reduce((total, row) => total + row.totalVisible, 0);
   const cardParam = query.get("card");
   const activeEntry = cardParam ? findAclGraphCardById(cardParam, problems) : undefined;
+  const activePrId = activeEntry?.card.kind === "pr" ? activeEntry.card.prId : undefined;
+  const report = dailyEntries?.find(entry => entry.workId === activePrId);
   const problemParam = activeEntry?.problem.id ?? query.get("problem");
   const adjacent = activeEntry ? getAdjacentAclGraphCards(activeEntry.card.id, problems) : undefined;
   const previous = navScope === "problem" ? adjacent?.withinProblem.previous : adjacent?.previous;
@@ -149,11 +157,11 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS }: { pro
   return <div className="acl-analysis" data-testid="aclgraph-analysis">
     <header className="acl-analysis-overview">
       <p className="acl-analysis-eyebrow">PROBLEM-DRIVEN RESEARCH GAP ANALYSIS</p>
-      <h2>以真实工程与学术痛点为纲，剥离伪 Gap，逐一拆解论文与社区 PR</h2>
+      <h2>{heading ?? "以真实工程与学术痛点为纲，剥离伪 Gap，逐一拆解论文与社区 PR"}</h2>
       <div className="acl-analysis-stats" aria-label="专题剖析统计">
         <span><strong>{stats.problems}</strong> 大核心问题</span>
-        <span>{stats.papers === stats.fulltextPapers ? `${stats.fulltextPapers} 篇全文论文` : `${stats.papers} 篇论文（全文 ${stats.fulltextPapers}）`}</span>
-        <span>{stats.prs} 条工程 PR <small>Ascend {stats.ascendPrs} · vLLM {stats.upstreamPrs}</small></span>
+        <span>{heading ? `${stats.papers} 篇论文` : stats.papers === stats.fulltextPapers ? `${stats.fulltextPapers} 篇全文论文` : `${stats.papers} 篇论文（全文 ${stats.fulltextPapers}）`}</span>
+        <span>{stats.prs} 条工程 PR <small>{repositorySummary ?? `Ascend ${stats.ascendPrs} · vLLM ${stats.upstreamPrs}`}</small></span>
         <span className="acl-analysis-tip">点击卡片查看完整剖析 <ArrowUpRight size={14} aria-hidden="true" /></span>
       </div>
     </header>
@@ -227,6 +235,7 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS }: { pro
 
     {activeEntry && <AclGraphCardModal
       entry={activeEntry}
+      report={report}
       problemCardTotal={activeEntry.problem.papers.length + activeEntry.problem.prs.length}
       globalCardTotal={stats.totalCards}
       navScope={navScope}

@@ -9,6 +9,7 @@ import type { AcademicPaper } from "./academic-paper";
 import type { TopicSurvey } from "./topic-survey";
 import { isWithdrawnTopic } from "./withdrawn-topics";
 import ControlPlaneTopic, { ControlPlaneCard } from "./ControlPlaneTopic";
+import KvReuseTopic, { KvReuseTopicCard } from "./KvReuseTopic";
 import AclGraphTopic, { AclGraphTopicCard } from "./AclGraphTopic";
 import { getAclGraphAnalysisStats } from "./aclgraph-analysis";
 import SpecDecTopic, { SpecDecTopicCard } from "./SpecDecTopic";
@@ -72,6 +73,8 @@ export default function TopicPages({ index, error }: { index?: TopicIndex; error
       {topic ? (
         topic.id === "distributed-inference-control-plane" ? (
           <ControlPlaneTopic topic={topic} />
+        ) : topic.id === "kv-reuse" ? (
+          <KvReuseTopic entries={topic.entries} />
         ) : topic.id === "aclgraph" ? (
           <AclGraphTopic />
         ) : topic.id === "speculative-decoding" ? (
@@ -109,6 +112,8 @@ export default function TopicPages({ index, error }: { index?: TopicIndex; error
             {archiveTopics.map((row) =>
               row.id === "distributed-inference-control-plane" ? (
                 <ControlPlaneCard key={row.id} topic={row} />
+              ) : row.id === "kv-reuse" ? (
+                <KvReuseTopicCard key={row.id} />
               ) : row.id === "aclgraph" ? (
                 <AclGraphTopicCard key={row.id} />
               ) : row.id === "speculative-decoding" ? (
