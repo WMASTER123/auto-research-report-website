@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { KV_PROBLEMS, kvAnalysisLink } from "./kv-reuse";
+import KvRouteFigure from "./KvRouteFigure";
+import { ArrowRight } from "lucide-react";
 import "./kv-reuse.css";
 
 const blockSize = 4;
@@ -45,6 +47,11 @@ export default function KvReuseGuide() {
     <section>
       <h2>同一份手册，为什么还要再读一遍？</h2>
       <p>两位用户先后提交同一份长手册。一个问保修期，另一个问退换流程。模型在读到不同问题之前，对同一串输入做了相同的前向计算。第一次请求结束后，如果每层注意力的键和值仍在缓存中，第二次请求就有机会从分叉处附近接着算。</p>
+      <figure className="kv-figure"><figcaption>从收到手册到给出第一个回答 token</figcaption>
+        <div className="kv-sequence"><strong>请求一</strong><span>计算手册的 KV</span><span>计算保修问题</span><b>首 token</b></div>
+        <div className="kv-sequence"><strong>请求二</strong><span className="kv-saved">引用手册的 KV</span><span>计算退换问题</span><b>首 token</b></div>
+        <small>每一行从左到右表示一次请求。示意假设手册末端恰为完整块边界，且缓存仍驻留。框宽表示处理顺序，实际耗时取决于模型与负载。</small>
+      </figure>
       <p>生成一个回答时，decode 会逐步读取该请求此前的 KV。跨请求复用把保存期限延伸到另一个请求，主要节省重复的输入处理（prefill），因此首先观察首 token 延迟（TTFT）。命中后仍需处理剩余输入，生成新 token 时仍要读取历史 KV。</p>
     </section>
     <section>
@@ -58,27 +65,20 @@ export default function KvReuseGuide() {
       <h2>命中之后，从哪个位置继续？</h2>
       <figure className="kv-figure"><figcaption>混合模型的共同恢复边界</figcaption>
         <div className="kv-bars">{[["注意力 KV", 80], ["循环层检查点", 64], ["输入总长", 100]].map(([label, value]) =>
-          <div key={label}><span>{label}</span><meter min={0} max={100} value={Number(value)} /><strong>{value}</strong></div>)}</div>
-        <p>教学示例，单位为 token。若两种状态均可在 64 处恢复，输入长 100，则从 64 接续，剩余 36 个 token。选择检查点时还要考虑保存状态所占的空间。</p>
+          <div key={label}><span>{label}</span><span className="kv-rail"><i style={{ width: value + "%" }} /></span><strong>{value}</strong></div>)}</div>
+        <p>虚线标出共同边界，单位为 token。若两种状态均可在 64 处恢复，输入长 100，则从 64 接续，剩余 36 个 token。选择检查点时还要考虑保存状态所占的空间。</p>
       </figure>
       <p>当多个请求争用显存，优先处理快要失去热前缀的请求可能节省下一次重算；它也可能延长其他请求的排队时间。缓存管理器决定先回收哪个块，接纳策略决定先运行谁，两种机制需要分别比较。</p>
       <figure className="kv-figure"><figcaption>接纳顺序如何改变重算次数</figcaption>
-        <dl className="kv-routes">
-          <dt>依次运行 Y、X</dt><dd>缓存原有 X → 计算 Y 并淘汰 X → 重新计算 X。两次未命中。</dd>
-          <dt>先运行 X，再运行 Y</dt><dd>命中仍驻留的 X → 计算 Y 并替换 X。一次未命中，Y 多等待一个请求。</dd>
-        </dl>
+        <div className="kv-sequence"><strong>Y 先运行</strong><span>原有热块 X</span><span>算 Y，淘汰 X</span><b>重算 X</b></div>
+        <div className="kv-sequence"><strong>X 先运行</strong><span className="kv-saved">命中热块 X</span><span>Y 等待后运行</span><b>只需算 Y</b></div>
         <small>教学设定：两个已到达的请求串行执行，各有一个不同的等长可缓存前缀，缓存容量只能容纳其中一个。真实服务还需评估持续到达时冷请求的等待分布。</small>
       </figure>
     </section>
     <section>
       <h2>数据留在别处，移动请求还是移动 KV？</h2>
-      <figure className="kv-figure"><figcaption>同一段缓存的三条服务路径</figcaption>
-        <dl className="kv-routes">
-          <dt>本实例命中</dt><dd>请求 → 当前副本 → 引用本地块。代价主要来自查找和剩余 prefill。</dd>
-          <dt>路由到热副本</dt><dd>请求 → 路由器 → 热副本。需比较排队时间与可节省的重算。</dd>
-          <dt>在当前副本回载</dt><dd>CPU 或远端存储 → KV 字节 → 当前副本。需比较传输、同步与重算，并观察可重叠的部分。</dd>
-        </dl>
-      </figure>
+      <p>多实例描述由谁执行请求，外部缓存描述 KV 存在哪里。一个空闲副本既可以从同机 CPU 池取回另一副本发布的块，也可以跨网络读取远端块。切换下图，观察哪条边上流动的是请求，哪条边上流动的是 KV。</p>
+      <KvRouteFigure />
       <p>以无重叠的简化模型估算，回载时间等于固定开销加上 KV 字节数除以有效带宽。假设重算需 80 ms、KV 大小为 256 MiB、固定开销为 5 ms，有效带宽为 4 GiB/s 时回载需 67.5 ms；降到 2 GiB/s 时则需 130 ms。运行时传输与计算可以重叠，实测还应计入排队和设备就绪时间。</p>
     </section>
     <section>
@@ -86,12 +86,17 @@ export default function KvReuseGuide() {
       <p>旧请求是 A+B+C，新请求是 A+D+C。先设 B 与 D 等长，C 的位置保持不变。因果注意力仍能看到改变的前文，所以 C 的部分键和值可能变化。若 B 与 D 长度不同，还须处理位置编码。</p>
       <figure className="kv-figure"><figcaption>同一个新请求的四种处理方式</figcaption>
         <div className="kv-fragments">{fragmentPaths.map(([name, a, d, c, note]) =>
-          <div key={name}><strong>{name}</strong><span>{a}</span><span>{d}</span><span>{c}</span><small>{note}</small></div>)}</div>
+          <div key={name}><strong>{name}</strong><span>{a}</span><span>{d}</span><span className={name === "选择性修复" ? "kv-repaired" : name === "直接拼接" ? "kv-old-context" : undefined}>{c}</span><small>{note}</small></div>)}</div>
       </figure>
       <p>CacheBlend 和 Cache-Craft 分别研究如何识别需要修复的位置。比较时要同时记录任务质量、重算比例和服务延迟。<Link to={kvAnalysisLink("q6")}>阅读两篇论文及工程对照</Link></p>
     </section>
-    <nav className="kv-questions" aria-label="按问题阅读证据"><h2>专题剖析</h2>
-      {KV_PROBLEMS.map(p => <Link to={kvAnalysisLink(p.id)} key={p.id}><span>Q{p.index}</span>{p.title}</Link>)}
-    </nav>
+    <section className="kv-bridge">
+      <p className="kv-step">从导引进入专题剖析</p>
+      <h2>当同一段上下文进入真实服务</h2>
+      <p>第二位用户能否少等一会儿，取决于服务在哪个位置接续计算。单实例先看块是否相同、各层能否恢复，以及轮到请求时块是否还在。增加副本和外部缓存后，还要决定把请求送到哪里、为取回 KV 等多久。若变化发生在文档中间，就要同时检验回答质量。</p>
+      <p>以下六个问题按这些服务决策组织。混合模型的状态恢复和 RAG 文档修复各有适用场景。论文给出对照实验，社区 PR 展示具体实现与测量条件。</p>
+      <nav className="kv-question-links" aria-label="按问题阅读证据">{KV_PROBLEMS.map(p => <Link to={kvAnalysisLink(p.id)} key={p.id}>Q{p.index} · {p.shortTitle}</Link>)}</nav>
+      <Link className="kv-enter" to={kvAnalysisLink("q1")}>进入专题剖析 <ArrowRight size={18} aria-hidden="true" /></Link>
+    </section>
   </article>;
 }

@@ -6,6 +6,7 @@ import { getAclGraphAnalysisStats } from "./aclgraph-analysis";
 import TopicDetailLayout from "./TopicDetailLayout";
 import TopicDirectoryCard from "./TopicDirectoryCard";
 import type { Entry } from "./TopicPages";
+import { KvQuestionEvidence } from "./KvEvidenceFigures";
 import KvReuseGuide from "./KvReuseGuide";
 import { KV_DESCRIPTION, KV_PATH, KV_PROBLEMS } from "./kv-reuse";
 
@@ -15,12 +16,17 @@ const repositories = new Map<string, number>();
 for (const { prs } of KV_PROBLEMS) {
   for (const { repository } of prs) repositories.set(repository, (repositories.get(repository) ?? 0) + 1);
 }
+const repositorySegments = [
+  { label: "vLLM", count: repositories.get("vllm-project/vllm") ?? 0, className: "topic-directory-vllm" },
+  { label: "vLLM Router", count: repositories.get("vllm-project/router") ?? 0, className: "kv-repo-router" },
+  { label: "LMCache", count: repositories.get("LMCache/LMCache") ?? 0, className: "kv-repo-lmcache" },
+];
 const repositorySummary = Array.from(repositories, ([repo, count]) => repo.split("/")[1] + " " + count).join(" · ");
 
 export function KvReuseTopicCard() {
   return <TopicDirectoryCard title="KV 复用" description={KV_DESCRIPTION} path={KV_PATH} sections={sections}
-    summary={stats.problems + " 个问题 · " + stats.papers + " 篇论文"}
-    detail={stats.prs + " 条工程 PR · " + repositorySummary} />;
+    status="技术专题 · 问题驱动剖析" summary={stats.problems + " 个问题 · " + stats.prs + " 条工程 PR"}
+    detail={stats.papers + " 篇论文 · 单实例、多实例与外部缓存"} repositorySegments={repositorySegments} />;
 }
 
 export default function KvReuseTopic({ entries }: { entries: readonly Entry[] }) {
@@ -38,6 +44,7 @@ export default function KvReuseTopic({ entries }: { entries: readonly Entry[] })
     sections={sections.map(item => ({ label: item.label, to: { pathname: KV_PATH, search: item.search },
       current: item.id === section ? "page" : undefined }))}>
     {section === "guide" ? <KvReuseGuide /> : <AclGraphAnalysis problems={KV_PROBLEMS}
-      dailyEntries={entries} heading="前缀何时可以复用，复用何时值得？" repositorySummary={repositorySummary} />}
+      dailyEntries={entries} eyebrow="KV CACHE REUSE" evidenceHeading="论文与工程如何验证"
+      renderEvidence={problem => <KvQuestionEvidence problemId={problem.id} />} heading="前缀何时可以复用，复用何时值得？" repositorySummary={repositorySummary} />}
   </TopicDetailLayout>;
 }

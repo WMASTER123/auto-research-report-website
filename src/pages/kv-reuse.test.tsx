@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import index from "../../public/word-reports/topics.json";
 import TopicPages, { type TopicIndex } from "./TopicPages";
+import { KvReuseTopicCard } from "./KvReuseTopic";
 import { KV_PROBLEMS } from "./kv-reuse";
 import { computeCommandSearchResults } from "../shell/CommandSearchModal";
 
@@ -27,6 +28,34 @@ describe("published KV reuse topic", () => {
     expect(screen.getByText(/实际复用 4 个，仍需计算 8 个/)).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox"));
     expect(screen.getByText(/实际复用 0 个，仍需计算 12 个/)).toBeTruthy();
+  });
+
+  it("describes the data moving on each route and links to the analysis", () => {
+    open("/topics/kv-reuse");
+    for (const [label, detail] of [
+      ["路由到热副本", "转发请求"], ["同机跨实例", "同机 CPU 共享池"], ["跨节点回载", "远端节点的缓存"],
+    ]) {
+      const button = screen.getByRole("button", { name: label });
+      fireEvent.click(button);
+      expect(button.getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByText(detail, { exact: true })).toBeTruthy();
+    }
+    expect(screen.getByRole("link", { name: "进入专题剖析" }).getAttribute("href")).toContain("problem=q1");
+  });
+
+  it("renders the counts of all three repositories beside the ratio bar", () => {
+    const { container } = render(<MemoryRouter><ul><KvReuseTopicCard /></ul></MemoryRouter>);
+    expect(Array.from(container.querySelectorAll(".topic-directory-counts strong"), n => n.textContent)).toEqual(["9", "1", "2"]);
+    expect(container.querySelectorAll(".topic-directory-ratio span")).toHaveLength(3);
+  });
+
+  it("keeps the network and answer-quality measurements attached to their own questions", () => {
+    open("/topics/kv-reuse?view=analysis&problem=q5");
+    const transfer = screen.getByText("≈ 3.7 s").closest("section");
+    const quality = screen.getByText("39%", { exact: true }).closest("section");
+    expect(transfer?.id).toBe("problem-q5");
+    expect(quality?.id).toBe("problem-q6");
+    expect(quality?.textContent).toContain("约 2.5×");
   });
 
   it("opens a shared card in its actual problem even with a conflicting problem parameter", () => {
