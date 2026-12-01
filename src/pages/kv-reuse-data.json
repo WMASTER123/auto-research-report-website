@@ -10,7 +10,7 @@
       "background": "两次请求共享一份长手册，问题却从手册末尾分叉。调度器首先要确定哪些历史计算仍然有效，随后才轮到注意力算子读取这些状态。",
       "existingLimitations": "分词序列、模型与附加输入须兼容。即使内容相同，未满一块、已被淘汰或处于不同隔离域的部分，也会缩短可引用的连续前缀。",
       "researchOpportunity": "vLLM #66176 测量长前缀给 CPU 调度器带来的查找成本，#66341 改变公共段与隔离段的边界。ChunkAttention 的表 3 则固定共享长度，比较 GPU 读取同一批块需要多久。",
-      "keyTakeaway": "在块长为 4 的示例中，前 10 个 token 相同，命中两个完整块，12 个输入中仍有 4 个需要计算。"
+      "keyTakeaway": "先确定分叉前有多少完整块仍可共享，再分别计量 CPU 的块查找和 GPU 的注意力计算。同一页被多个序列引用，并不自动消除每个序列对它的读取。"
     },
     "papers": [
       {
@@ -30,9 +30,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "用物理块共享同一段前缀后，并发序列还可以合并对共享数据的读取。",
+        "summaryLine": "多个序列同时解码时，共享物理页还能进一步节省注意力算子的读取时间。",
         "problem": {
-          "scenario": "同一实例先后收到同一份手册和两个不同的问题。",
+          "scenario": "同一批中的多个序列并行生成下一个 token。每条序列有自己的查询向量，却都要访问同一份系统提示的键和值。",
           "existingGap": "多个请求引用同一物理页时，注意力 kernel 仍可能为每个序列重复读这页。",
           "impact": "共享显存可以增加可并发服务的请求数。若内核仍为每个请求分别读取公共页，访问带宽仍可能限制注意力性能。"
         },
@@ -42,7 +42,7 @@
             {
               "title": "按共享关系划分注意力计算",
               "challengeAddressed": "用物理块共享同一段前缀后，并发序列还可以合并对共享数据的读取。",
-              "mechanism": "以 chunk 为单位组织公共前缀，分别处理共享区和每条序列各自的部分，以适配不同的内存访问方式。"
+              "mechanism": "先以共享块为单位，把引用它的多个查询放在一起计算局部注意力；再以序列为单位，合并公共块的局部结果并处理各自的私有块。表 3 测量的是一次解码注意力算子。"
             },
             {
               "title": "分开验证共享存储与共享读取",
@@ -89,9 +89,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "多轮会话中，区分仍是原前缀的历史 token、这轮新增的 token，以及因上下文窗口截断而改变的历史。",
+        "summaryLine": "将会话历史 KV 暂存于主机或 SSD，下一轮只需为新增输入做 prefill。",
         "problem": {
-          "scenario": "同一实例先后收到同一份手册和两个不同的问题。",
+          "scenario": "用户在同一会话中追问，前一轮的输入和回答成为下一轮的历史。两轮之间，显存还要服务其他会话。",
           "existingGap": "只比较不同会话的 TTFT，会把历史复用与输入总长的变化混在一起。",
           "impact": "会话中历史越长，每轮重算浪费的 GPU 时间越多；保留到下一轮又需要付出存储与取回成本。"
         },
@@ -101,7 +101,7 @@
             {
               "title": "按会话保留历史状态",
               "challengeAddressed": "多轮会话中，区分仍是原前缀的历史 token、这轮新增的 token，以及因上下文窗口截断而改变的历史。",
-              "mechanism": "下一轮先取回已保存的历史 KV，再处理新增输入。溢出窗口时，另行处理位置编码与截断，论文用任务指标检验其影响。"
+              "mechanism": "按层取回历史 KV，让传输与计算重叠。截断上下文时，作者对相对位置编码另作处理，在嵌入位置前保存状态、回用时按新位置嵌入。任务指标用于评估截断的质量影响。"
             },
             {
               "title": "用固定输入总长检验历史占比",
@@ -114,7 +114,7 @@
           "performanceSummary": "在 LLaMA-13B 和 LLaMA-65B 上，作者报告 TTFT 分别降低 85% 和 61%。图 18 单独改变历史与新输入的比例。",
           "experimentalConditions": "ShareGPT 会话、按泊松过程生成到达时间；图 14 将 CachedAttention 与每轮重算历史的 RE 基线比较。",
           "limitations": "图 14 是系统级结果，包含回载与计算重叠。截断后的任务准确率比较不能代替与完整历史逐 token 的数值等价验证。",
-          "engineeringApplicability": "沿块链找出仍可引用的连续前缀，再分别衡量查找和读取成本。"
+          "engineeringApplicability": "本实验的历史来自同一会话。推广到不同用户的公共提示，还需在服务端验证共享域、块标识以及旧块是否仍驻留。"
         },
         "evidenceRefs": [
           {
@@ -142,7 +142,7 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "32K 输入、90% 已缓存，macOS ARM、Python 3.12.7，实际 Scheduler 的 CPU 基准。",
-        "summaryLine": "一次接纳的 schedule() 从 1267 降至 599 µs。",
+        "summaryLine": "长提示大部分已命中时，逐块查表仍占用 CPU 调度线程。单组查询合并后能缩短接纳时间。",
         "problem": "长热前缀需要在 CPU 上连续查表，接纳开销随块数增加。",
         "optimization": "原实现按块穿过多层 Python 调用并构造中间对象。新路径把单缓存组的连续块交给 get_prefix_blocks 顺序查表，首次未命中即停。节省的是接纳时的 CPU 时间，相同请求可引用的前缀边界保持一致。",
         "effectsAndLimits": {
@@ -181,7 +181,7 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "作者用 CPU、Qwen2.5-0.5B-Instruct、块长 16 对照公共段命中和未命中。",
-        "summaryLine": "该分支的公共段命中用时 102 ms，未命中为 545 ms；原先从头隔离时，作者报告重复前缀仍需接近完整的 prefill。",
+        "summaryLine": "公共提示与隔离部分在块链的不同位置处理，公共段可以跨请求命中。",
         "problem": "两个请求共用系统提示，但提示之后的数据只应在各自的缓存域内复用。",
         "optimization": "按请求定义公共前缀截止位置，只让允许共享的公共块使用相同身份，隔离边界之后沿隔离域维护索引。作者对同一分支分别测公共段命中与冷算，因此数值用于说明复用机会，不能直接折算为版本升级收益。",
         "effectsAndLimits": {
@@ -219,7 +219,7 @@
       "background": "混合模型把稠密注意力与循环层放在同一条计算路径上。请求分叉时，前者保留一串 KV，后者通常只保留少数位置的状态快照。",
       "existingLimitations": "注意力覆盖到第 80 个 token，并不保证循环层也能在第 80 个恢复。过密地保存快照又会挤占真正能被后续请求复用的状态。",
       "researchOpportunity": "Marconi 比较快照保留策略及其 token 命中率。vLLM #52789 测生成中间快照的额外前向开销，#66881 回放多轮会话，观察保存每轮末端状态对吞吐的影响。",
-      "keyTakeaway": "恢复点取决于所有相关层的状态、位置和模型实现。"
+      "keyTakeaway": "可恢复的位置须同时拥有所有相关层的相容状态。提前多存快照会占用容量，少存会增加下一轮从最近快照向前补算的长度。"
     },
     "papers": [
       {
@@ -243,9 +243,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "循环状态只对应特定边界，均匀保留每个状态会迅速消耗缓存容量。",
+        "summaryLine": "用前缀树发现可能被重复访问的分叉，在这些位置有选择地保存循环状态。",
         "problem": {
-          "scenario": "混合模型同时保存注意力 KV 和循环层的状态。",
+          "scenario": "在注意力与状态空间层混合的模型上，两次请求共用长前缀，但可能在任意 token 处分叉。循环层的中间状态不会像注意力 KV 那样逐 token 保留。",
           "existingGap": "注意力块的命中位置可以早于或晚于最近的循环状态。若两种结构分开统计，很容易高估可跳过的前向计算。",
           "impact": "一个缺失的循环状态足以让服务退回较早的位置；多保存而少命中的状态则会排挤其他请求的有效缓存。"
         },
@@ -255,7 +255,7 @@
             {
               "title": "按分支机会保留状态",
               "challengeAddressed": "循环状态只对应特定边界，均匀保留每个状态会迅速消耗缓存容量。",
-              "mechanism": "借助前缀树判断可能的复用边界，在准入和淘汰时考虑单位存储空间可节省的计算。"
+              "mechanism": "先试插入请求的 prefill 段，观察是否形成新的内部分叉。若形成，才在相应位置安排检查点；生成结束时另存末端状态。下一次请求到达相同边界，才有机会跳过各层的共同前缀。"
             },
             {
               "title": "只在可能的接续位置支付快照成本",
@@ -276,7 +276,7 @@
             "section": "图 3、7、9",
             "quoteExcerpt": "原文图表转述。图 3 中被复用的 KV 块占 25.0%，循环状态仅占 0.4%。图 7 在 SWE-Bench 上报告 token 命中率达基线的 34.4 倍。",
             "metrics": [],
-            "sourceUrl": "https://proceedings.mlsys.org/paper_files/paper/2025/hash/7c180af017258d239bac6248d1eb26ac-Abstract-Conference.html"
+            "sourceUrl": "https://proceedings.mlsys.org/paper_files/paper/2025/file/7c180af017258d239bac6248d1eb26ac-Paper-Conference.pdf#page=8"
           }
         ]
       }
@@ -297,7 +297,7 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "Kimi-K3，TP8，合成 8K 输入、1K 输出，并发 4。",
-        "summaryLine": "TTFT 从 1450.94 降至 1080.78 ms，下降约 25.5%。",
+        "summaryLine": "保存中间状态时只拆分需要检查点的循环计算，让其余层一次处理整段输入。",
         "problem": "为保存循环状态而额外切分一次 forward 会增加首 token 时间。",
         "optimization": "原路径为了在第 7680 个 token 留下循环状态，需要将 8000-token 输入拆成两次整模型前向。该改动只在 FlashKDA 内按检查点拆分，其余层沿一次整模型前向执行，所存状态仍对应同一恢复位置。",
         "effectsAndLimits": {
@@ -343,13 +343,13 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "2 张 B200、TP2、GLM-5.3-Flash NVFP4，按 token ID 回放编码智能体轨迹，48 个会话，每个配置运行一次。",
-        "summaryLine": "关闭两项策略时为 25,471 输出 token/min，仅开末端检查点为 68,169；再加 GDS 淘汰为 69,672。",
+        "summaryLine": "在前一轮的实际末端保留状态，减少下一轮恢复时丢失的未对齐前缀。",
         "problem": "多轮会话重新提交历史时，真实会话末端可能落在最后一个块边界之后。",
         "optimization": "每轮结束时把尚未填满的注意力页与该位置的循环状态同时保留。下一轮可从上一轮末端继续，无需退回早先的完整块边界。对照逐项开启末端检查点和 GDS 淘汰，48 会话下的大部分改善出现在前一项。",
         "effectsAndLimits": {
           "resultSummary": "关闭两项策略时为 25,471 输出 token/min，仅开末端检查点为 68,169；再加 GDS 淘汰为 69,672。",
-          "experimentalConditions": "2 张 B200、TP2、GLM-5.3-Flash NVFP4，按 token ID 回放编码智能体轨迹，48 个会话，每个配置运行一次。",
-          "limitations": "基线在 48 会话时已出现拥塞，较低负载的增益较小。该分支的实现与主干的内部 prefill 检查点分别评估。"
+          "experimentalConditions": "2 张 B200、TP2、GLM-5.3-Flash NVFP4，按 token ID 回放编码智能体轨迹，48 个会话，每个配置运行一次。 实验提交为 dc70669a41。",
+          "limitations": "48 会话时基线已拥塞，各配置只运行一次。当前分支调整了等待请求所需状态的释放时机，作者尚未在调整后重测整模型，所列吞吐只归于上述实验提交。"
         },
         "evidenceRefs": [
           {
@@ -380,8 +380,8 @@
     "gap": {
       "background": "共享前缀可能在等待下一个请求时被回收。服务既要从等待队列中选择请求，也要在空间吃紧时从缓存中选择牺牲的块。",
       "existingLimitations": "按到达顺序接纳冷请求可能挤出即将使用的热块；总是优先热请求又会延长冷请求的排队。单看整体命中率无法呈现两组用户的等待差异。",
-      "researchOpportunity": "SGLang 检验调度顺序对命中的影响，RAGCache 固定主机容量比较淘汰策略。对应的工程对照分别改变候选窗口（#54625）和回收优先级（#69626），分开报告交互性、吞吐与重算 token。",
-      "keyTakeaway": "命中率、重算量、尾延迟和吞吐分别衡量不同代价。"
+      "researchOpportunity": "SGLang 固定请求集合并比较调度顺序，RAGCache 固定主机容量并比较淘汰策略。vLLM #54625 测量接纳窗口对每用户输出速度和吞吐的影响，#69626 固定轨迹比较不同淘汰顺序导致的重算 token 数。",
+      "keyTakeaway": "接纳顺序决定热块被访问的时机，淘汰策略决定它能保留多久。比较策略时，需同时观察冷请求等待、实际重算量和吞吐。"
     },
     "papers": [
       {
@@ -409,9 +409,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "请求顺序改变共享祖先还能驻留多久，进而改变重复 prefill 的数量。",
+        "summaryLine": "先运行与驻留路径匹配较长的请求，延长共享块的可用时间。",
         "problem": {
-          "scenario": "排队中的请求共享部分上下文，同时竞争有限的缓存块。",
+          "scenario": "程序从相同的系统提示派生多条生成请求。缓存装不下所有分支时，接纳顺序会改变可保留的共享路径。",
           "existingGap": "分叉请求之间夹入不相关的请求，共享祖先可能在再次访问前被释放和回收。",
           "impact": "同一组请求以不同顺序运行时，共享分支的生存时间不同，最终需要执行的 prefill 总量也会变化。"
         },
@@ -421,7 +421,7 @@
             {
               "title": "前缀树与匹配优先调度",
               "challengeAddressed": "请求顺序改变共享祖先还能驻留多久，进而改变重复 prefill 的数量。",
-              "mechanism": "RadixAttention 用树记录共享路径，对未被引用的叶节点执行淘汰。调度器优先处理有较长可复用前缀的请求。"
+              "mechanism": "RadixAttention 在树上记录从前缀到 KV 的映射。调度器让最长匹配优先，空间不足时从未被引用的叶节点回收。固定已知请求集合时可与理想遍历顺序比较，在线到达会打断该顺序。"
             },
             {
               "title": "用访问顺序解释树上驻留时间",
@@ -442,7 +442,7 @@
             "section": "图 3、8、13",
             "quoteExcerpt": "原文图表转述。平均达到其最优命中率的 96%。",
             "metrics": [],
-            "sourceUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/724be4472168f31ba1c9ac630f15dec8-Abstract-Conference.html"
+            "sourceUrl": "https://proceedings.neurips.cc/paper_files/paper/2024/file/724be4472168f31ba1c9ac630f15dec8-Paper-Conference.pdf#page=20"
           }
         ]
       },
@@ -466,9 +466,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "同一文档接在不同前文之后会占据不同的树节点。驱逐一个节点时，应考虑重新生成这一前缀的代价。",
+        "summaryLine": "按文档顺序组织缓存，并把驱逐后重建前缀的代价计入优先级。",
         "problem": {
-          "scenario": "排队中的请求共享部分上下文，同时竞争有限的缓存块。",
+          "scenario": "两个检索请求都读到某文档，但排在该文档之前的检索结果可能不同。系统为文档序列保存状态，GPU 与主机各有容量限制。",
           "existingGap": "同一文档出现在不同顺序的检索结果中，其树路径和重算代价也随之改变。",
           "impact": "两个占用字节数相同的文档节点，驱逐后再次构造所需的计算可能相差很大。选择驱逐对象会改变首 token 延迟。"
         },
@@ -478,7 +478,7 @@
             {
               "title": "按前缀重算代价选择保留节点",
               "challengeAddressed": "同一文档接在不同前文之后会占据不同的树节点。驱逐一个节点时，应考虑重新生成这一前缀的代价。",
-              "mechanism": "在知识树中区分文档出现的顺序，结合前缀代价、大小、频率与访问新近度选择驱逐对象。另设请求重排消融。"
+              "mechanism": "知识树的一条路径对应一个有序文档前缀。GPU 空间不足时，从该层叶节点选低优先级者移到主机；主机空间不足时再回收节点。评分结合前缀重算代价、大小、频率和访问新近度。"
             },
             {
               "title": "把被淘汰文档的前文计入重建成本",
@@ -519,20 +519,20 @@
         "vllmStatus": "merged_recent",
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
-        "hardwareDependency": "Kimi-K3 FP4，8 张 MI355X，无卸载，对照窗口 0 和 16，并发 48。",
-        "summaryLine": "p90 interactivity 改善 4.95%，吞吐下降 1.01%。",
+        "hardwareDependency": "单引擎、8 张 MI355X。启用和关闭卸载的实验使用了不同的调度配置。",
+        "summaryLine": "改变接纳顺序后，是否少算且更快，取决于窗口宽度和缓存压力。",
         "problem": "较晚排队的请求可能命中当前仍驻留的块。",
         "optimization": "只考察等待队列的有限窗口，让能命中驻留前缀的请求有机会先于冷请求执行。用窗口 0 保留原接纳顺序。扩大窗口可能避免回收即将命中的块，也可能使其他请求多等一轮，因此需并读延迟与吞吐。",
         "effectsAndLimits": {
-          "resultSummary": "p90 interactivity 改善 4.95%，吞吐下降 1.01%。",
-          "experimentalConditions": "Kimi-K3 FP4，8 张 MI355X，无卸载，对照窗口 0 和 16，并发 48。",
-          "limitations": "并发 44、窗口 64 时吞吐下降 12.9%。收益依赖队列与窗口，不宜设为通用默认值。"
+          "resultSummary": "并发 52、启用卸载时，窗口从 0 改为 16，前缀命中率从 90.7% 升至 91.5%，每 GPU 吞吐从 7,983 升至 8,339 token/s，p90 每用户输出速度从 12.56 升至 12.80。",
+          "experimentalConditions": "Kimi-K3 FP4，8 张 MI355X，DCP=8，编码智能体轨迹。两组均启用 LMCache 卸载，prefill 调度间隔固定为 29。",
+          "limitations": "关闭卸载、并发 48 时，p90 每用户输出速度提高 4.95%，吞吐下降 1.01%，两组命中率均为 94.2%。另一组并发 44 将窗口放大到 64，吞吐下降 12.9%。"
         },
         "evidenceRefs": [
           {
             "refId": "pr-54625-bench",
-            "section": "PR 说明 · 基准与对照",
-            "quoteExcerpt": "作者报告。p90 interactivity 改善 4.95%，吞吐下降 1.01%。",
+            "section": "PR 说明 · 窗口宽度对照，第 1、1b 组",
+            "quoteExcerpt": "并发 52 并启用卸载时，窗口 16 的命中率提高 0.8 个百分点，吞吐提高 4.47%。关闭卸载的并发 48 对照中，命中率持平，吞吐略降。",
             "metrics": [],
             "sourceUrl": "https://github.com/vllm-project/vllm/pull/54625"
           },
@@ -567,13 +567,13 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "按 GB200 配置向 KVCacheManager 回放 AgentX 轨迹；共 15 种设置，基线为 LRU。",
-        "summaryLine": "重算 token 数比 LRU 少 2.70%–13.73%。",
+        "summaryLine": "在多轮会话中优先回收较旧的非分叉状态，保留最近一轮以承接回退请求。",
         "problem": "同一分支上较老的状态可能仍占用热前缀所需的空间。",
         "optimization": "在多轮轨迹中降低较旧检查点的保留优先级，优先保住最近一轮以及仍有分叉或共享价值的节点。回放沿用同一缓存容量与请求顺序，比较 LRU 与新策略各自需要补算多少 token。",
         "effectsAndLimits": {
           "resultSummary": "重算 token 数比 LRU 少 2.70%–13.73%。",
           "experimentalConditions": "按 GB200 配置向 KVCacheManager 回放 AgentX 轨迹；共 15 种设置，基线为 LRU。",
-          "limitations": "测量对象是缓存管理器，未测整机在线 TTFT。"
+          "limitations": "回放测的是需要补算的 token 数。若连上一轮状态也立即降级，作者在 15 组中观察到 9 组重算增多，表明智能体回退到近期状态会改变合适的回收时机。"
         },
         "evidenceRefs": [
           {
@@ -612,7 +612,7 @@
       "background": "一个副本缓存了手册但正在排队，另一个副本空闲却缺少手册。路由发生在 prefill 之前，这个决策将命中收益与排队代价放到同一时间轴上。",
       "existingLimitations": "缓存目录可能晚于驱逐事件更新，持续选择最长匹配还会给热门副本增加负载。如果副本能读取同机共享池，空闲副本的重算代价也会改变。",
       "researchOpportunity": "Preble 和 DualMap 对照命中位置与负载均衡。router #371 在并发 4、8 时得到相反的 p95 TTFT 结果；vLLM #58245 用同机共享 CPU 池检验另一种选择：让空闲副本就地取回已有状态。",
-      "keyTakeaway": "热副本就地复用时只移动请求；若选择有共享池的空闲副本，还要把回载时间计入该副本的执行成本。"
+      "keyTakeaway": "路由优先回答在哪个副本运行。在候选副本间权衡可省的 prefill 与预计排队时间；若支持同机共享，还应计入空闲副本从共享池回载的成本。"
     },
     "papers": [
       {
@@ -633,9 +633,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "持续把热前缀发往同一副本会积累队列，抹去少算输入的收益。",
+        "summaryLine": "用匹配与待算长度决定优先复用还是拓宽候选，再比较候选副本的工作量。",
         "problem": {
-          "scenario": "多副本服务收到新请求时，各副本的负载和缓存内容不同。",
+          "scenario": "多个 GPU 副本独立处理长提示。相同工具描述可能只在某些副本驻留，来得最早的空闲副本却要从头 prefill。",
           "existingGap": "将所有命中都送回原节点会造成热点，短前缀尤其可能省不回排队成本。",
           "impact": "同样的匹配长度在空闲节点上能节省 prefill，在繁忙节点上却可能使新请求等得更久。"
         },
@@ -645,7 +645,7 @@
             {
               "title": "平衡复用与负载",
               "challengeAddressed": "持续把热前缀发往同一副本会积累队列，抹去少算输入的收益。",
-              "mechanism": "结合前缀的全局分布和各设备工作量决定请求去向，再由副本本地执行。"
+              "mechanism": "全局前缀树定位持有共享路径的 GPU。已匹配部分长于未匹配部分时，倾向在持有最长匹配的 GPU 上执行；其余情况给其他 GPU 分担工作。节点还按估计的计算、排队和驱逐代价参与选择。"
             },
             {
               "title": "识别值得就近执行的长前缀",
@@ -689,9 +689,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "热点前缀集中到少数副本会增加排队时间，调度器需要判断何时改变映射。",
+        "summaryLine": "把同一前缀映射到两个候选副本，按预计首 token 延迟决定是否放弃最高命中。",
         "problem": {
-          "scenario": "多副本服务收到新请求时，各副本的负载和缓存内容不同。",
+          "scenario": "多副本服务收到大量共享热门前缀的请求。始终送往同一实例会形成长队，随意分散则需要反复计算这个前缀。",
           "existingGap": "普通请求整体达标时，集中在热门前缀上的请求仍可能经历长时间排队。",
           "impact": "热点造成的少数长等待会改变尾延迟和满足时限的请求比例，集群平均利用率无法显示这些请求落在哪个节点。"
         },
@@ -701,7 +701,7 @@
             {
               "title": "依据延迟目标切换路由并重新均衡热点",
               "challengeAddressed": "热点前缀集中到少数副本会增加排队时间，调度器需要判断何时改变映射。",
-              "mechanism": "把共享前缀与候选实例关联，结合 TTFT 目标调整路由，并对仍然过载的热点作负载再均衡。"
+              "mechanism": "先选两个候选中可复用前缀较长的实例。若估计 TTFT 超过服务目标，则选负载较低者；匹配长度相同时也优先轻载者。这样只需在有限副本上维持同一热门前缀。"
             },
             {
               "title": "单独检验热点再均衡",
@@ -743,7 +743,7 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "4 张 H20、4 副本，每点一次回放 1192 个固定到达请求，对照 cache_aware 和 kv_aware。",
-        "summaryLine": "并发 4 时 p95 TTFT 从 2721 降至 2140 ms。",
+        "summaryLine": "在缓存位置之外计入工作量，同一轨迹在并发 4 与 8 下出现相反的尾延迟变化。",
         "problem": "同一前缀在各副本的驻留情况不同，热点副本可能拥塞。",
         "optimization": "把各 rank 上报的缓存事件、正在进行的 prefill token 及活跃请求数纳入路由评分，区分连续命中和仍需计算的输入。并发从 4 提至 8 后尾延迟方向反转，说明该工作量估计对请求堆积的速度敏感。",
         "effectsAndLimits": {
@@ -789,11 +789,11 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "两台 DGX Spark，TP2×DP2，对比私有与共享 CPU 池；每种模式 24 个由对等副本处理的请求。",
-        "summaryLine": "p50 TTFT 从 13.52 降至 8.85 s，p95 从 15.55 降至 9.36 s。",
+        "summaryLine": "同机副本可以从已发布的 CPU 槽取回前缀，空闲副本因此有机会承担热请求。",
         "problem": "较空闲的副本缺少本地前缀。若能读到同主机对等进程的 CPU 缓存，重算代价也会随之改变。",
         "optimization": "同机 DP 副本中相同 TP rank 通过共享 CPU 槽保存布局相容的块。写入完成后才发布可读状态，读者按槽的生命周期回载。两机参与 TP2×DP2 运行，复用的 CPU 池位于各自节点内。",
         "effectsAndLimits": {
-          "resultSummary": "p50 TTFT 从 13.52 降至 8.85 s，p95 从 15.55 降至 9.36 s。",
+          "resultSummary": "p50 TTFT 从 13.52 降至 8.85 s，p95 从 15.55 降至 9.36 s。 私有池下需本地计算 140,652 个 token，共享后为 5,484 个；两组 GPU 前缀命中均为零。",
           "experimentalConditions": "两台 DGX Spark，TP2×DP2，对比私有与共享 CPU 池；每种模式 24 个由对等副本处理的请求。",
           "limitations": "证据针对同一主机内进程间共享。它改变可选副本的回载成本，未直接比较两种路由评分器。"
         },
@@ -827,7 +827,7 @@
       "background": "请求已被分配到某个副本，本地显存却没有前缀。此时有三种安排：重新 prefill、等待外部缓存回载，或将计算与传输重叠。",
       "existingLimitations": "外部命中只说明数据存在。索引查询、排队、传输和设备就绪都有代价；异步传输能被计算遮蔽的部分随负载变化。",
       "researchOpportunity": "Cake 对照纯算、纯取与两端并行；Mooncake 在相同合成轨迹上改变跨节点带宽。#66510 测 PCIe 片段搬运，#70499 测提前预取，分别解释回载路径和开始时机。",
-      "keyTakeaway": "比较命中后直到首 token 的关键路径，同时记录传输和生成的代价。"
+      "keyTakeaway": "固定请求与命中长度，比较首 token 到达前的等待。实际传输耗时、计算遮蔽的部分与最终 TTFT 分别计量，才能解释一次远端命中为何有时比重算慢。"
     },
     "papers": [
       {
@@ -847,9 +847,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "整段等待回载和整段重新计算都会令另一种资源闲置。",
+        "summaryLine": "从提示的两端分别重算和加载，进度较快的一侧自然承担更多工作。",
         "problem": {
-          "scenario": "计算设备已回收一段 KV，而主机或外部存储仍有相容的副本。",
+          "scenario": "执行节点缺少一段已存于外部的 KV。GPU 有空闲计算能力，I/O 链路也能并行取回缓存。",
           "existingGap": "当带宽偏低、输入很短或计算预算不足时，分给较慢资源的工作可能延长总时间。",
           "impact": "服务器同时具备传输与计算资源时，选择整段重算或整段加载都可能在首 token 前留下空闲时间。"
         },
@@ -859,7 +859,7 @@
             {
               "title": "从前重算、从后加载",
               "challengeAddressed": "整段等待回载和整段重新计算都会令另一种资源闲置。",
-              "mechanism": "对相容的外部 KV 分块，从相反方向推进计算和传输，两者相遇时结束。"
+              "mechanism": "GPU 按提示顺序从前往后计算，I/O 线程从末块向前搬运已保存的 KV。两个进度指针相遇时得到完整前缀；改变带宽、计算预算或块长，会改变相遇位置。"
             },
             {
               "title": "用较快的单一路径检验并行方案",
@@ -906,9 +906,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "共享外部存储扩大可命中范围，同时引入跨设备读写代价。",
+        "summaryLine": "全局池扩大了可命中前缀的范围，网络拥塞会改写远端命中与本地重算的优劣。",
         "problem": {
-          "scenario": "计算设备已回收一段 KV，而主机或外部存储仍有相容的副本。",
+          "scenario": "多个 prefill 节点处理带长历史的请求。同一前缀可能保存在别的节点，其访问代价取决于可用带宽和当时的拥塞程度。",
           "existingGap": "扩大全局缓存池会增加可见前缀，也增加跨节点取数。命中率无法给出传输耗时。",
           "impact": "全局池让一台机器能用上另一台机器的前缀；链路拥塞时，一次成功的远端命中仍可能延长等待。"
         },
@@ -918,7 +918,7 @@
             {
               "title": "按全局可用块组织服务",
               "challengeAddressed": "共享外部存储扩大可命中范围，同时引入跨设备读写代价。",
-              "mechanism": "用分布式缓存池保存 KV，让调度器在设备本地和全局缓存范围内寻找可用前缀。"
+              "mechanism": "调度器可以利用其他节点保存的相容前缀。在本地策略只比较本节点缓存的条件下，同一份状态可能需要重新构造；启用全局访问后，节省的计算需要与跨节点取回的时间一起评估。"
             },
             {
               "title": "分开测可访问容量与网络耗时",
@@ -929,8 +929,8 @@
         },
         "effectsAndLimits": {
           "performanceSummary": "命中率为本地策略的 2.36 倍，prefill GPU 时间为其 0.52 倍。",
-          "experimentalConditions": "论文合成负载，全局复用与仅本地复用对照。",
-          "limitations": "该对照同时改变了可见的数据范围，未单独测量纯网络开销或在线 TTFT。",
+          "experimentalConditions": "图 10 固定 10 个 prefill 节点、每节点 300 万 token 缓存容量、输出 1 token，对照全局与本地策略。此处引用合成负载一列。",
+          "limitations": "图 10 的 GPU 时间只计算 prefill；图 13 改在同一合成负载下扫描带宽，独立给出实际传输用时与平均 TTFT。两图的计时窗口不同。",
           "engineeringApplicability": "须把缓存扩容带来的命中增益与链路成本分别记录。单机 CPU 卸载的结果不能代表跨节点池化。"
         },
         "evidenceRefs": [
@@ -939,7 +939,7 @@
             "section": "图 10",
             "quoteExcerpt": "原文图表转述。命中率为本地策略的 2.36 倍，prefill GPU 时间为其 0.52 倍。",
             "metrics": [],
-            "sourceUrl": "https://www.usenix.org/conference/fast25/presentation/qin"
+            "sourceUrl": "https://www.usenix.org/system/files/fast25-qin.pdf#page=12"
           },
           {
             "refId": "mooncake-transfer",
@@ -966,12 +966,12 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "PCIe，2 张 A30，Llama-3.1-8B-Instruct，TP2、NHD、2K CPU 命中。",
-        "summaryLine": "并发 1 时 p50 TTFT 从 88.1 降至 46.4 ms，并发 8 时从 487 降至 114 ms。",
+        "summaryLine": "按分片后的拷贝大小选择搬运路径，可以降低 CPU 命中后的首 token 延迟。",
         "problem": "同样的缓存页可能拆成大小不同的片段，固定传输路径难以适配。",
         "optimization": "分片后按本次实际搬运的片段大小选择传输路径。整页大小可能远大于当前 TP rank 所需的数据，用整页作判断会让小片段走代价更高的路径。计时覆盖主机到设备加载及其对 TTFT 的影响。",
         "effectsAndLimits": {
           "resultSummary": "并发 1 时 p50 TTFT 从 88.1 降至 46.4 ms，并发 8 时从 487 降至 114 ms。",
-          "experimentalConditions": "PCIe，2 张 A30，Llama-3.1-8B-Instruct，TP2、NHD、2K CPU 命中。",
+          "experimentalConditions": "PCIe，2 张 A30，Llama-3.1-8B-Instruct，TP2、NHD、2K CPU 命中。 三次服务运行取中位数，作者注明比较基线 7342dc0317 与实验提交 da62d10438。",
           "limitations": "并发 8 时 TPOT 从 13.2 升至 13.4 ms。未覆盖远端网络。"
         },
         "evidenceRefs": [
@@ -1005,13 +1005,13 @@
         "ascendApplicability": "ascend_pr_available",
         "ascendEvidence": "PR 作者提供了 910B4 实验，合入状态仍为开放。",
         "hardwareDependency": "作者的 Ascend 910B4 实验有 2 秒提前量。V100 另设空闲和持续推进的窗口。",
-        "summaryLine": "910B4 平均 TTFT 从 0.309 降至 0.173 s。",
+        "summaryLine": "预取提示到得早还要有引擎推进传输，目的块就绪后才能供下一次请求引用。",
         "problem": "等到请求进入调度后才开始回载，会将大部分传输留在首 token 关键路径上。",
         "optimization": "目标请求到达前先预留目的块、发起外部读取，加载完成后再发布可用前缀。能否隐藏等待取决于预取提前量以及引擎是否持续推进；作者因此把空闲窗口与运行窗口分别测量。",
         "effectsAndLimits": {
           "resultSummary": "910B4 平均 TTFT 从 0.309 降至 0.173 s。",
-          "experimentalConditions": "作者的 Ascend 910B4 实验有 2 秒提前量。V100 另设空闲和持续推进的窗口。",
-          "limitations": "V100 进程内空闲窗口为 1.428→1.425 s。依赖前置改动 #70491；开放分支结果只适用于所列实现。"
+          "experimentalConditions": "Qwen3-8B、固定 16K 前缀。910B4 服务端比较到达后加载与提前 2 秒发出提示，各 22 个请求；V100 为独立进程内对照。",
+          "limitations": "V100 空闲 2 秒时，20 次提示均未在请求到达前发布，平均 1.425 秒；提前窗口内推进引擎时，10 次均已发布，平均 0.369 秒。此开放 PR 依赖 #70491。"
         },
         "evidenceRefs": [
           {
@@ -1043,7 +1043,7 @@
       "background": "检索系统在两个问题中均取回文档 C，却将它放在不同的前文之后。内容相同使存储层能够识别 C，而模型计算出的 KV 还取决于 C 曾看到什么。",
       "existingLimitations": "即使令 B 与 D 等长，C 仍会关注不同的前文。若二者长度也变化，还要处理 C 的位置编码。直接沿用旧 KV 的代价应通过任务质量检验。",
       "researchOpportunity": "CacheBlend 与 Cache-Craft 对照完整计算、缓存及选择性修复。LMCache #6521 和 #6813 分别验证写回去重与重复取回优化；两项工程实验只解释数据移动，回答质量由论文的同任务对照说明。",
-      "keyTakeaway": "普通因果模型的精确前缀止于分叉。片段修复的输出质量和服务延迟需要各自的对照。"
+      "keyTakeaway": "精确前缀复用到 A 为止。对 C 的复用属于带质量约束的近似计算，需在相同模型和检索任务下同时比较修复比例、答案质量与首 token 延迟。"
     },
     "papers": [
       {
@@ -1068,9 +1068,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "文档移动到新的前文后，各 token 的 KV 偏差大小不同。",
+        "summaryLine": "根据当前计算与旧 KV 的偏差筛选 token，集中修复受新前文影响较大的位置。",
         "problem": {
-          "scenario": "检索增强生成重排文档，旧输入 A+B+C 变为 A+D+C。",
+          "scenario": "问答系统拼接多个检索片段。某段文档有独立预计算的 KV，但此次请求给它加上其他文档作为前文。",
           "existingGap": "文档片段的命中只能说明本地有旧 KV。复用更多内容可能降低新问题的答案 F1。",
           "impact": "直接沿用旧片段可以缩短 prefill，但缺失与新前文的相互作用会改变生成内容。"
         },
@@ -1080,7 +1080,7 @@
             {
               "title": "逐层选择重算位置",
               "challengeAddressed": "文档移动到新的前文后，各 token 的 KV 偏差大小不同。",
-              "mechanism": "融合文档缓存时，根据层间偏差选择需要重新计算的 token，以有限计算恢复跨片段注意力。"
+              "mechanism": "在负责选择位置的层，比较新计算与缓存的 KV，挑出偏差较大的 token。后续层仅重算选中的位置，并使用其他位置的旧 KV。实现让下一层的缓存加载与当前层的计算重叠。"
             },
             {
               "title": "在同一问答任务内检查质量",
@@ -1101,7 +1101,7 @@
             "section": "作者版图 12、16",
             "quoteExcerpt": "原文图表转述。图 12 的 TTFT 加速范围为 2.2–3.3 倍。",
             "metrics": [],
-            "sourceUrl": "https://arxiv.org/abs/2405.16444"
+            "sourceUrl": "https://www.microsoft.com/en-us/research/wp-content/uploads/2024/09/eurosys25-final999.pdf#page=10"
           }
         ]
       },
@@ -1127,9 +1127,9 @@
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
         "readDepth": "targeted",
-        "summaryLine": "同一片段在不同前文下对旧上下文的依赖程度不同。",
+        "summaryLine": "从已有片段版本中选择适合当前前文的 KV，按上下文影响分配修复预算。",
         "problem": {
-          "scenario": "检索增强生成重排文档，旧输入 A+B+C 变为 A+D+C。",
+          "scenario": "同一份产品手册反复作为检索片段出现在问答提示中。系统可保留同一片段在不同前文下产生的多个缓存版本。",
           "existingGap": "把大模型的总响应时间和小模型的质量合在一起，无法判断一个实际部署能省多少。",
           "impact": "同一段文档可以产生多种上下文依赖程度不同的 KV。保留哪些变体、修复哪些 token，关系到命中后的质量与延迟。"
         },
@@ -1139,7 +1139,7 @@
             {
               "title": "估计旧前文的影响",
               "challengeAddressed": "同一片段在不同前文下对旧上下文的依赖程度不同。",
-              "mechanism": "估计片段及 token 对原前文的依赖，选择值得保留的片段和需要修复的位置。"
+              "mechanism": "用片段内外的注意力估计缓存受旧前文影响的程度，再结合新旧前文的重合选择缓存与修复比例。对需修复的片段选择部分 token 重算；代价过高时可以重新计算片段。"
             },
             {
               "title": "用同一条生产问答负载校准预算",
@@ -1152,7 +1152,7 @@
           "performanceSummary": "图 22 对照完整计算，端到端延迟获得 2.07 倍加速。",
           "experimentalConditions": "图 22 的 Llama 3 70B，4 张 A100 80GB，在高负载下重算比例为 30%。",
           "limitations": "图 20 单独评估质量。重算比例受任务影响，端到端延迟也包含排队和生成。",
-          "engineeringApplicability": "在目标系统记录每个片段的原前文、位置、修复比例和任务质量。LMCache 写回去重的收益需单列。"
+          "engineeringApplicability": "§5.4.1 另以 8B 模型和 Sys-X 问答评估三项指标：平均重算 39%、保留原质量的 90%，TTFT 相对精确前缀缓存加速约 2.5 倍。与图 22 的 70B 总响应时间分开引用。"
         },
         "evidenceRefs": [
           {
@@ -1160,7 +1160,7 @@
             "section": "作者版图 11、20、22",
             "quoteExcerpt": "原文图表转述。图 22 对照完整计算，端到端延迟获得 2.07 倍加速。",
             "metrics": [],
-            "sourceUrl": "https://doi.org/10.1145/3725273"
+            "sourceUrl": "https://arxiv.org/pdf/2502.15734v1#page=11"
           },
           {
             "refId": "cache-craft-sysx",
@@ -1188,7 +1188,7 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "gpt-oss-120b，TP2、文件系统 L2，64 个约 119K token 的文档排列请求，单轮对照。",
-        "summaryLine": "复用量均为 6.49M token，平均 TTFT 从 14.2 降至 9.2 s。",
+        "summaryLine": "文档移动到新位置时，已有片段命中仍可能触发持久层写回；按内容去重减少重复写入。",
         "problem": "片段复用已经成功，但持久层仍可能再次保存相同内容。",
         "optimization": "文档更换前文后，滚动前缀键也会改变；已有的片段覆盖信息则仍能指出相同内容。新路径借此跳过重复写回，减少持久层 I/O。两组复用 token 总量相同，而省去写入可能减少日后的整前缀命中机会。",
         "effectsAndLimits": {
@@ -1234,7 +1234,7 @@
         "ascendApplicability": "unverified",
         "ascendEvidence": "本卡所列实验未验证昇腾端的效果。",
         "hardwareDependency": "一张 H200、gpt-oss-120b，10 次测量取中位数，以 CUDA 事件对取回路径计时。",
-        "summaryLine": "文档出现两次时，H2D 搬运从 377 降至 189 MB，GPU 取回用时从 6.96 降至 3.67 ms。",
+        "summaryLine": "同一请求重复使用一个片段时，一次主机传输加设备内复制可以省去后续的重复取回。",
         "problem": "一份文档在同一次输入中出现多次。各位置都需要相应的数据，重复进行主机到设备的拷贝会消耗带宽。",
         "optimization": "同一片段在请求中出现多次时，只从主机取回一次，再于设备内复制到各目标位置并处理位置编码。此举省去了重复的主机传输；改变可见前文产生的上下文偏差仍需单独修复。",
         "effectsAndLimits": {

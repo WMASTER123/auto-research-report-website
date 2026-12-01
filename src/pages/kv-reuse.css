@@ -31,7 +31,6 @@
 .kv-block-hit { background: var(--brand-soft); border: 2px solid var(--brand-primary); }
 .kv-block code, .kv-block small { display: block; }
 .kv-guide small { font-size: .85em; }
-.kv-bars > div { display: grid; grid-template-columns: 8em minmax(2em, 1fr) 3em; align-items: center; gap: .6em; }
 .kv-fragments > div { display: grid; grid-template-columns: 6em repeat(3, minmax(0, 1fr)); gap: .4rem; align-items: center; margin: .65rem 0; }
 .kv-fragments span { text-align: center; background: var(--brand-soft); border-radius: .35rem; padding: .2rem; }
 .kv-fragments small { grid-column: 2 / -1; }
@@ -67,9 +66,8 @@
 }
 .kv-sequence .kv-saved, .kv-path-node { background: var(--brand-soft); color: var(--ink-primary); }
 .kv-sequence .kv-saved { border-color: var(--brand-primary); }
-.kv-rail, .kv-time-track { position: relative; display: block; height: .55rem; background: var(--border-default); border-radius: 99px; }
-.kv-rail i, .kv-time-track i { display: block; height: 100%; border-radius: inherit; background: var(--brand-primary); }
-.kv-rail::after { content: ""; position: absolute; left: 64%; top: -.4rem; height: 1.35rem; border-left: 2px dotted var(--ink-primary); }
+.kv-time-track { position: relative; display: block; height: .55rem; background: var(--border-default); border-radius: 99px; }
+.kv-time-track i { display: block; height: 100%; border-radius: inherit; background: var(--brand-primary); }
 .kv-route-options, .kv-question-links { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0; }
 .kv-route-options button, .kv-question-links a {
   font: inherit;

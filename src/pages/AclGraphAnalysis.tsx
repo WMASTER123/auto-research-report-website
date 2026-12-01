@@ -79,9 +79,10 @@ function SummaryCard({ card, onOpen }: { card: AclGraphCard; onOpen: () => void 
   </button>;
 }
 
-export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading, repositorySummary, dailyEntries, renderEvidence, eyebrow = "PROBLEM-DRIVEN RESEARCH GAP ANALYSIS", evidenceHeading = "研究机会（Research Gap）" }: {
+export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading, introduction, repositorySummary, dailyEntries, renderEvidence, eyebrow = "PROBLEM-DRIVEN RESEARCH GAP ANALYSIS", evidenceHeading = "研究机会（Research Gap）" }: {
   problems?: readonly AclGraphProblem[];
   heading?: string;
+  introduction?: string;
   eyebrow?: string;
   evidenceHeading?: string;
   renderEvidence?: (problem: AclGraphProblem) => ReactNode;
@@ -161,8 +162,9 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
     <header className="acl-analysis-overview">
       <p className="acl-analysis-eyebrow">{eyebrow}</p>
       <h2>{heading ?? "以真实工程与学术痛点为纲，剥离伪 Gap，逐一拆解论文与社区 PR"}</h2>
+      {introduction && <p className="acl-analysis-introduction">{introduction}</p>}
       <div className="acl-analysis-stats" aria-label="专题剖析统计">
-        <span><strong>{stats.problems}</strong> 大核心问题</span>
+        <span><strong>{stats.problems}</strong>{introduction ? " 个核心问题" : " 大核心问题"}</span>
         <span>{heading ? `${stats.papers} 篇论文` : stats.papers === stats.fulltextPapers ? `${stats.fulltextPapers} 篇全文论文` : `${stats.papers} 篇论文（全文 ${stats.fulltextPapers}）`}</span>
         <span>{stats.prs} 条工程 PR <small>{repositorySummary ?? `Ascend ${stats.ascendPrs} · vLLM ${stats.upstreamPrs}`}</small></span>
         <span className="acl-analysis-tip">点击卡片查看完整剖析 <ArrowUpRight size={14} aria-hidden="true" /></span>

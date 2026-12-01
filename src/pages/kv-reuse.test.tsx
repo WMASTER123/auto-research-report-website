@@ -43,6 +43,20 @@ describe("published KV reuse topic", () => {
     expect(screen.getByRole("link", { name: "进入专题剖析" }).getAttribute("href")).toContain("problem=q1");
   });
 
+  it("updates the common recovery point and distinguishes context changes from position shifts", () => {
+    open("/topics/kv-reuse");
+    const checkpoint = screen.getByRole("button", { name: "在位置 80 加存快照" });
+    expect(checkpoint.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(checkpoint);
+    expect(checkpoint.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/共同恢复位置 80/)).toBeTruthy();
+    const longer = screen.getByRole("button", { name: "D 比 B 长 2 个 token" });
+    fireEvent.click(longer);
+    expect(screen.getByText("前文和位置都变了。")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "等长替换" }));
+    expect(screen.getByText("位置相同，前文已经改变。")).toBeTruthy();
+  });
+
   it("renders the counts of all three repositories beside the ratio bar", () => {
     const { container } = render(<MemoryRouter><ul><KvReuseTopicCard /></ul></MemoryRouter>);
     expect(Array.from(container.querySelectorAll(".topic-directory-counts strong"), n => n.textContent)).toEqual(["9", "1", "2"]);
@@ -56,6 +70,26 @@ describe("published KV reuse topic", () => {
     expect(transfer?.id).toBe("problem-q5");
     expect(quality?.id).toBe("problem-q6");
     expect(quality?.textContent).toContain("约 2.5×");
+  });
+
+  it("connects each evidence figure to cards in the same problem", () => {
+    open("/topics/kv-reuse?view=analysis");
+    for (const problem of KV_PROBLEMS) {
+      const figure = document.querySelector(`#problem-${problem.id} .kv-evidence`);
+      expect(figure?.querySelector("figcaption")?.textContent).toBeTruthy();
+      const links = Array.from(figure!.querySelectorAll<HTMLAnchorElement>('a[href*="card="]'));
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) {
+        const params = new URL(link.href).searchParams;
+        expect(params.get("problem")).toBe(problem.id);
+        expect([...problem.papers, ...problem.prs].some(card => card.id === params.get("card"))).toBe(true);
+      }
+    }
+    expect(screen.getByText("663.84 µs")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "共享 0 token" }));
+    expect(screen.getByText("1,400.17 µs")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "ChunkAttention 表 3" }));
+    expect(screen.getByRole("dialog").textContent).toContain("ChunkAttention");
   });
 
   it("opens a shared card in its actual problem even with a conflicting problem parameter", () => {

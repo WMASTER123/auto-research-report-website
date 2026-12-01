@@ -21,7 +21,7 @@ const repositorySegments = [
   { label: "vLLM Router", count: repositories.get("vllm-project/router") ?? 0, className: "kv-repo-router" },
   { label: "LMCache", count: repositories.get("LMCache/LMCache") ?? 0, className: "kv-repo-lmcache" },
 ];
-const repositorySummary = Array.from(repositories, ([repo, count]) => repo.split("/")[1] + " " + count).join(" · ");
+const repositorySummary = repositorySegments.map(({ label, count }) => label + " " + count).join(" · ");
 
 export function KvReuseTopicCard() {
   return <TopicDirectoryCard title="KV 复用" description={KV_DESCRIPTION} path={KV_PATH} sections={sections}
@@ -45,6 +45,8 @@ export default function KvReuseTopic({ entries }: { entries: readonly Entry[] })
       current: item.id === section ? "page" : undefined }))}>
     {section === "guide" ? <KvReuseGuide /> : <AclGraphAnalysis problems={KV_PROBLEMS}
       dailyEntries={entries} eyebrow="KV CACHE REUSE" evidenceHeading="论文与工程如何验证"
-      renderEvidence={problem => <KvQuestionEvidence problemId={problem.id} />} heading="前缀何时可以复用，复用何时值得？" repositorySummary={repositorySummary} />}
+      renderEvidence={problem => <KvQuestionEvidence problemId={problem.id} />} heading="前一次请求留下的 KV，能让下一次请求早多久收到回答？"
+      introduction="先在单实例上确定三个条件：前缀匹配到哪里、各层能从哪里恢复、请求获准运行时数据是否还在。多副本服务还要比较排队、搬运与重算的时间。若相同文档前面换了一段文字，还需检验复用后的答案质量。"
+      repositorySummary={repositorySummary} />}
   </TopicDetailLayout>;
 }
