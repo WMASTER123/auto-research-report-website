@@ -31,11 +31,13 @@ function searchText(value: unknown): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
-export function filterAclGraphProblems(problems: readonly AclGraphProblem[], kindFilter: AclGraphCardFilter, keyword: string) {
+export function filterAclGraphProblems(problems: readonly AclGraphProblem[], kindFilter: AclGraphCardFilter, keyword: string, exactPrSearch = false) {
   const terms = keyword.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const exactPr = exactPrSearch && /^#(\d+)$/.exec(keyword.trim())?.[1];
   return problems.map(problem => {
     const context = [problem.id, problem.slug, problem.title, problem.shortTitle, problem.priorityBadge, ...Object.values(problem.gap)].join(" ");
     const matches = (card: AclGraphCard) => {
+      if (exactPr) return card.kind === "pr" && String(card.number) === exactPr;
       const metadata = card.kind === "pr"
         ? `${formatRepositoryLabel(card.repository)} #${card.number} PR ${card.number} ${VLLM_STATUS_BADGES[card.vllmStatus].label} ${ASCEND_APPLICABILITY_BADGES[card.ascendApplicability].label}`
         : `${getVenueBadge(card.venueTier, card.venueName)?.label ?? ""} ${READ_DEPTH_BADGES[card.readDepth].label}`;
@@ -79,10 +81,12 @@ function SummaryCard({ card, onOpen }: { card: AclGraphCard; onOpen: () => void 
   </button>;
 }
 
-export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading, introduction, repositorySummary, dailyEntries, renderEvidence, eyebrow = "PROBLEM-DRIVEN RESEARCH GAP ANALYSIS", evidenceHeading = "研究机会（Research Gap）" }: {
+export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading, introduction, overviewDetail, exactPrSearch, repositorySummary, dailyEntries, renderEvidence, eyebrow = "PROBLEM-DRIVEN RESEARCH GAP ANALYSIS", evidenceHeading = "研究机会（Research Gap）" }: {
   problems?: readonly AclGraphProblem[];
   heading?: string;
   introduction?: string;
+  overviewDetail?: ReactNode;
+  exactPrSearch?: boolean;
   eyebrow?: string;
   evidenceHeading?: string;
   renderEvidence?: (problem: AclGraphProblem) => ReactNode;
@@ -96,7 +100,7 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
   const [activeProblemId, setActiveProblemId] = useState(() => problems.find(problem => problem.id === query.get("problem"))?.id ?? problems[0]?.id);
   const jumpFrame = useRef<number | undefined>(undefined);
   const stats = getAclGraphAnalysisStats(problems);
-  const filteredProblems = filterAclGraphProblems(problems, kindFilter, keyword);
+  const filteredProblems = filterAclGraphProblems(problems, kindFilter, keyword, exactPrSearch);
   const visibleCards = filteredProblems.reduce((total, row) => total + row.totalVisible, 0);
   const cardParam = query.get("card");
   const activeEntry = cardParam ? findAclGraphCardById(cardParam, problems) : undefined;
@@ -171,6 +175,7 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
       </div>
     </header>
 
+    {overviewDetail}
     <nav className="acl-problem-jump" aria-label="核心问题导航">
       {problems.map(problem => <button key={problem.id} type="button" aria-current={activeProblemId === problem.id ? "location" : undefined} onClick={() => jumpToProblem(problem)}>
         <span>{formatProblemNumber(problem.index)}</span>{problem.shortTitle}

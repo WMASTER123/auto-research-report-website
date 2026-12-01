@@ -10,7 +10,7 @@ import { uniquePRs } from "../pages/ReportTrends";
 import { useJson, type Catalog } from "../pages/report-preview-data";
 import { ACLGRAPH_PROBLEMS, getAclGraphAnalysisStats, type AclGraphProblem } from "../pages/aclgraph-analysis";
 
-import { KV_PROBLEMS } from "../pages/kv-reuse";
+import { KV_DESCRIPTION, KV_PROBLEMS } from "../pages/kv-reuse";
 
 const aclGraphDescription = "导引 · 专题剖析：理解图捕获与重放，按核心问题拆解 Research Gap、论文方法与社区 PR。";
 const topicKeywords: Record<string, string> = {
@@ -60,6 +60,7 @@ export function computeCommandSearchResults({ query, category, topics, days, cat
   // 1. Topics & Stages
   if (category === "all" || category === "topic") {
     const searchTopics = topics ?? [
+      { id: "kv-reuse", title: "KV 复用", description: KV_DESCRIPTION },
       {
         id: "aclgraph",
         title: "ACL Graph",

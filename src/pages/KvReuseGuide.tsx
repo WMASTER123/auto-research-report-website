@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { KV_PROBLEMS, kvAnalysisLink } from "./kv-reuse";
+import { KV_PATH, KV_PROBLEMS, kvAnalysisLink } from "./kv-reuse";
 import KvRouteFigure from "./KvRouteFigure";
 import { ArrowRight, BookOpen, Boxes, Layers3, Network, GitBranch } from "lucide-react";
 import { RecoveryFigure, CausalFigure } from "./KvGuideFigures";
@@ -114,6 +114,7 @@ export default function KvReuseGuide() {
       <p>第二位用户能否少等一会儿，取决于服务在哪个位置接续计算。单实例先看块是否相同、各层能否恢复，以及轮到请求时块是否还在。增加副本和外部缓存后，还要决定把请求送到哪里、为取回 KV 等多久。若变化发生在文档中间，就要同时检验回答质量。</p>
       <p>以下六个问题按这些服务决策组织。混合模型的状态恢复和 RAG 文档修复各有适用场景。论文给出对照实验，社区 PR 展示具体实现与测量条件。</p>
       <nav className="kv-question-links" aria-label="按问题阅读证据">{KV_PROBLEMS.map(p => <Link to={kvAnalysisLink(p.id)} key={p.id}>Q{p.index} · {p.shortTitle}</Link>)}</nav>
+      <p><Link to={KV_PATH + "?view=analysis&part=group-mods"}>查看相关组内 MOD 与验证记录</Link></p>
       <Link className="kv-enter" to={kvAnalysisLink("q1")}>进入专题剖析 <ArrowRight size={18} aria-hidden="true" /></Link>
     </section>
   </article>;

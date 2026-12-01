@@ -7,6 +7,7 @@ import TopicDetailLayout from "./TopicDetailLayout";
 import TopicDirectoryCard from "./TopicDirectoryCard";
 import type { Entry } from "./TopicPages";
 import { KvQuestionEvidence } from "./KvEvidenceFigures";
+import KvRelatedMods from "./KvRelatedMods";
 import KvReuseGuide from "./KvReuseGuide";
 import { KV_DESCRIPTION, KV_PATH, KV_PROBLEMS } from "./kv-reuse";
 
@@ -31,20 +32,39 @@ export function KvReuseTopicCard() {
 
 export default function KvReuseTopic({ entries }: { entries: readonly Entry[] }) {
   const [query, setQuery] = useSearchParams();
-  const { normalizedParams, needsNormalize, section, problemId } = resolveAclGraphSearch(query, KV_PROBLEMS);
+  const { normalizedParams, section, problemId } = resolveAclGraphSearch(query, KV_PROBLEMS);
+  const showMods = section === "analysis" && !problemId && query.get("part") === "group-mods";
+  const requestedMod = showMods ? query.get("modProblem") : null;
+  const selectedModProblem = KV_PROBLEMS.find(problem => problem.id === requestedMod)?.id ?? "q1";
+  if (showMods) {
+    normalizedParams.set("part", "group-mods");
+    if (selectedModProblem !== "q1") normalizedParams.set("modProblem", selectedModProblem);
+  }
   const canonicalSearch = normalizedParams.toString();
+  const needsNormalize = canonicalSearch !== query.toString();
   useEffect(() => {
     if (needsNormalize) setQuery(canonicalSearch, { replace: true });
   }, [canonicalSearch, needsNormalize, setQuery]);
   useEffect(() => {
-    if (!problemId) window.scrollTo(0, 0);
-  }, [section, problemId]);
+    if (showMods) document.getElementById("kv-related-mods")?.scrollIntoView({ block: "start" });
+    else if (!problemId) window.scrollTo(0, 0);
+  }, [section, problemId, showMods]);
+
+  function selectModProblem(id: string) {
+    const params = new URLSearchParams(canonicalSearch);
+    params.delete("problem");
+    params.delete("card");
+    params.set("part", "group-mods");
+    if (id === "q1") params.delete("modProblem");
+    else params.set("modProblem", id);
+    setQuery(params, { replace: true });
+  }
 
   return <TopicDetailLayout title="KV 复用" subtitle="从跨请求精确前缀到文档片段复用"
     sections={sections.map(item => ({ label: item.label, to: { pathname: KV_PATH, search: item.search },
       current: item.id === section ? "page" : undefined }))}>
-    {section === "guide" ? <KvReuseGuide /> : <AclGraphAnalysis problems={KV_PROBLEMS}
-      dailyEntries={entries} eyebrow="KV CACHE REUSE" evidenceHeading="论文与工程如何验证"
+    {section === "guide" ? <KvReuseGuide /> : <AclGraphAnalysis problems={KV_PROBLEMS} exactPrSearch
+      overviewDetail={<KvRelatedMods selectedProblem={selectedModProblem} onSelectProblem={selectModProblem} />} dailyEntries={entries} eyebrow="KV CACHE REUSE" evidenceHeading="论文与工程如何验证"
       renderEvidence={problem => <KvQuestionEvidence problemId={problem.id} />} heading="前一次请求留下的 KV，能让下一次请求早多久收到回答？"
       introduction="先在单实例上确定三个条件：前缀匹配到哪里、各层能从哪里恢复、请求获准运行时数据是否还在。多副本服务还要比较排队、搬运与重算的时间。若相同文档前面换了一段文字，还需检验复用后的答案质量。"
       repositorySummary={repositorySummary} />}

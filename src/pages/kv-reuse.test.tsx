@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import index from "../../public/word-reports/topics.json";
+import modIndex from "../../public/group-research/index.json";
 import TopicPages, { type TopicIndex } from "./TopicPages";
 import { KvReuseTopicCard } from "./KvReuseTopic";
 import { KV_PROBLEMS } from "./kv-reuse";
@@ -102,6 +103,42 @@ describe("published KV reuse topic", () => {
     const row = index.topics.find(t => t.id === "kv-reuse")!.entries.find(e => e.workId.endsWith("#66176"))!;
     const link = screen.getByRole("link", { name: /站内日报/ });
     expect(link.getAttribute("href")).toBe("/reports/" + row.day + "?version=" + row.version + "&section=" + row.number);
+  });
+
+  it("restores the selected MOD and links to its reviewed snapshot and the matching topic card", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(modIndex));
+    open("/topics/kv-reuse?view=analysis&part=group-mods&modProblem=q4");
+    const region = within(screen.getByRole("region", { name: "相关组内 MOD" }));
+    const router = await region.findByRole("link", { name: /Prefix Router/ });
+    expect(new URL(router.getAttribute("href")!, "https://example.org").searchParams.get("snapshot")).toBe(modIndex.currentSnapshotId);
+    expect(region.getByRole("button", { name: /^Q4 / }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(region.getByRole("button", { name: /^Q3 / }));
+    const entry = region.getByRole("link", { name: /登记对照/ });
+    expect(new URL(entry.getAttribute("href")!, "https://example.org").searchParams.get("relation")).toBe("rel-kvm-54625");
+    expect(region.getByRole("link", { name: /专题卡/ }).getAttribute("href")).toContain("problem=q3&card=pr-54625");
+  });
+
+  it("omits measurements when their reviewed snapshot has been withdrawn", async () => {
+    const withdrawn = { ...modIndex, snapshots: modIndex.snapshots.map(row => ({ ...row, withdrawn: true })) };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(withdrawn));
+    open("/topics/kv-reuse?view=analysis&part=group-mods");
+    const region = within(screen.getByRole("region", { name: "相关组内 MOD" }));
+    await region.findByText(/快照已更新/);
+    expect(region.queryByRole("link", { name: /专题卡/ })).toBeNull();
+    expect(region.getByRole("link", { name: /组内 MOD 目录/ }).getAttribute("href")).toBe("/group-mods");
+  });
+
+  it("filters by PR identity even when a question cites the same number in its introduction", () => {
+    open("/topics/kv-reuse?view=analysis");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "#66176" } });
+    const cards = document.querySelectorAll("[data-card-id]");
+    expect(Array.from(cards, card => card.getAttribute("data-card-id"))).toEqual(["pr-66176"]);
+  });
+
+  it("finds the KV topic while the published index is loading", () => {
+    const results = computeCommandSearchResults({ query: "KV 复用", category: "topic", days: [],
+      deduplicatedPRs: [], mods: [], aclProblems: [] });
+    expect(results.some(row => row.to === "/topics/kv-reuse")).toBe(true);
   });
 
   it("agrees with the published index and finds each PR in its own problem", () => {

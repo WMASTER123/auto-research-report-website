@@ -69,7 +69,7 @@ export default function TopicPages({ index, error }: { index?: TopicIndex; error
 
   return (
     <div className="topic-page">
-      {topic && <RelatedGroupMods topicId={topic.id} />}
+      {topic && topic.id !== "kv-reuse" && <RelatedGroupMods topicId={topic.id} />}
       {topic ? (
         topic.id === "distributed-inference-control-plane" ? (
           <ControlPlaneTopic topic={topic} />
