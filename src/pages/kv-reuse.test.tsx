@@ -135,6 +135,18 @@ describe("published KV reuse topic", () => {
     expect(Array.from(cards, card => card.getAttribute("data-card-id"))).toEqual(["pr-66176"]);
   });
 
+  it("places KV last in the topic search list with a loaded or pending index", () => {
+    const kv = index.topics.find(topic => topic.id === "kv-reuse")!;
+    const rest = index.topics.filter(topic => topic.id !== kv.id);
+    for (const topics of [undefined, [kv, ...rest]]) {
+      const results = computeCommandSearchResults({ query: "", category: "topic", topics,
+        days: [], deduplicatedPRs: [], mods: [], aclProblems: [] });
+      const topicResults = results.filter(row => row.to.startsWith("/topics/"));
+      expect(topicResults.at(-1)?.to).toBe("/topics/kv-reuse");
+      expect(topicResults.some(row => row.to.startsWith("/topics/kv-cache"))).toBe(false);
+    }
+  });
+
   it("finds the KV topic while the published index is loading", () => {
     const results = computeCommandSearchResults({ query: "KV 复用", category: "topic", days: [],
       deduplicatedPRs: [], mods: [], aclProblems: [] });

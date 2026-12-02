@@ -5,7 +5,7 @@ import { useModSearchIndex } from "../features/group-mods/search";
 import { searchMods } from "../features/group-mods/selectors";
 import type { FlowIndex } from "../pages/chapter-intros";
 import type { TopicIndex } from "../pages/TopicPages";
-import { isWithdrawnTopic } from "../pages/withdrawn-topics";
+import { publicTopicsInOrder } from "../pages/withdrawn-topics";
 import { uniquePRs } from "../pages/ReportTrends";
 import { useJson, type Catalog } from "../pages/report-preview-data";
 import { ACLGRAPH_PROBLEMS, getAclGraphAnalysisStats, type AclGraphProblem } from "../pages/aclgraph-analysis";
@@ -60,7 +60,6 @@ export function computeCommandSearchResults({ query, category, topics, days, cat
   // 1. Topics & Stages
   if (category === "all" || category === "topic") {
     const searchTopics = topics ?? [
-      { id: "kv-reuse", title: "KV 复用", description: KV_DESCRIPTION },
       {
         id: "aclgraph",
         title: "ACL Graph",
@@ -76,9 +75,9 @@ export function computeCommandSearchResults({ query, category, topics, days, cat
         title: "分布式推理控制面",
         description: "分布式请求调度、分布式 KV 优化、分布式多实例优化。",
       },
+      { id: "kv-reuse", title: "KV 复用", description: KV_DESCRIPTION },
     ];
-    for (const t of searchTopics) {
-      if (isWithdrawnTopic(t.id)) continue;
+    for (const t of publicTopicsInOrder(searchTopics)) {
       if (t.id === "aclgraph") {
         const stats = getAclGraphAnalysisStats(aclProblems);
         const problemEntries = aclProblems.map(problem => ({
