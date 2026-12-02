@@ -5,7 +5,7 @@ import { useModSearchIndex } from "../features/group-mods/search";
 import { searchMods } from "../features/group-mods/selectors";
 import type { FlowIndex } from "../pages/chapter-intros";
 import type { TopicIndex } from "../pages/TopicPages";
-import { publicTopicsInOrder } from "../pages/withdrawn-topics";
+import { topicsInDisplayOrder } from "../pages/topic-order";
 import { uniquePRs } from "../pages/ReportTrends";
 import { useJson, type Catalog } from "../pages/report-preview-data";
 import { ACLGRAPH_PROBLEMS, getAclGraphAnalysisStats, type AclGraphProblem } from "../pages/aclgraph-analysis";
@@ -77,7 +77,7 @@ export function computeCommandSearchResults({ query, category, topics, days, cat
       },
       { id: "kv-reuse", title: "KV 复用", description: KV_DESCRIPTION },
     ];
-    for (const t of publicTopicsInOrder(searchTopics)) {
+    for (const t of topicsInDisplayOrder(searchTopics)) {
       if (t.id === "aclgraph") {
         const stats = getAclGraphAnalysisStats(aclProblems);
         const problemEntries = aclProblems.map(problem => ({

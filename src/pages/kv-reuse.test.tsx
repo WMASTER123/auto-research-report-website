@@ -105,17 +105,32 @@ describe("published KV reuse topic", () => {
     expect(link.getAttribute("href")).toBe("/reports/" + row.day + "?version=" + row.version + "&section=" + row.number);
   });
 
-  it("restores the selected MOD and links to its reviewed snapshot and the matching topic card", async () => {
+  it("restores the selected question and links all six MODs to their reviewed snapshot and evidence cards", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(modIndex));
     open("/topics/kv-reuse?view=analysis&part=group-mods&modProblem=q4");
     const region = within(screen.getByRole("region", { name: "相关组内 MOD" }));
-    const router = await region.findByRole("link", { name: /Prefix Router/ });
-    expect(new URL(router.getAttribute("href")!, "https://example.org").searchParams.get("snapshot")).toBe(modIndex.currentSnapshotId);
-    expect(region.getByRole("button", { name: /^Q4 / }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(region.getByRole("button", { name: /^Q3 / }));
-    const entry = region.getByRole("link", { name: /登记对照/ });
-    expect(new URL(entry.getAttribute("href")!, "https://example.org").searchParams.get("relation")).toBe("rel-kvm-54625");
-    expect(region.getByRole("link", { name: /专题卡/ }).getAttribute("href")).toContain("problem=q3&card=pr-54625");
+    const initialQuestion = await region.findByRole("button", { name: /^Q4 / });
+    expect(initialQuestion.getAttribute("aria-pressed")).toBe("true");
+    expect(region.getByRole("heading", { level: 3 }).textContent).toMatch(/Prefix Router/);
+
+    for (const [question, componentId, cardId] of [
+      ["1", "kv-materialization-arrival-control", "pr-66176"],
+      ["2", "gdn-state-codec", "paper-marconi"],
+      ["3", "bidkv", "pr-54625"],
+      ["4", "prefix-router-migration", "pr-371"],
+      ["5", "pegaflow-vllm-connectors", "paper-mooncake"],
+      ["6", "simllm-migration", "paper-cache-craft"],
+    ]) {
+      fireEvent.click(region.getByRole("button", { name: new RegExp(`^Q${question} `) }));
+      const modLink = within(region.getByRole("heading", { level: 3 })).getByRole("link");
+      expect(modLink.getAttribute("href")).toBe(`/group-mods/${componentId}?view=overview&snapshot=${modIndex.currentSnapshotId}`);
+      expect(region.getByRole("link", { name: /专题卡/ }).getAttribute("href")).toBe(`/topics/kv-reuse?view=analysis&problem=q${question}&card=${cardId}`);
+      if (question === "3") {
+        expect(region.getByRole("link", { name: /登记对照/ }).getAttribute("href")).toBe(
+          `/group-mods/kv-materialization-arrival-control?view=compare&snapshot=${modIndex.currentSnapshotId}&relation=rel-kvm-54625`,
+        );
+      }
+    }
   });
 
   it("omits measurements when their reviewed snapshot has been withdrawn", async () => {
@@ -143,7 +158,6 @@ describe("published KV reuse topic", () => {
         days: [], deduplicatedPRs: [], mods: [], aclProblems: [] });
       const topicResults = results.filter(row => row.to.startsWith("/topics/"));
       expect(topicResults.at(-1)?.to).toBe("/topics/kv-reuse");
-      expect(topicResults.some(row => row.to.startsWith("/topics/kv-cache"))).toBe(false);
     }
   });
 

@@ -7,7 +7,7 @@ import type { ResearchReport } from "./topic-report";
 import TopicAcademicPaper, { AcademicPaperCard } from "./TopicAcademicPaper";
 import type { AcademicPaper } from "./academic-paper";
 import type { TopicSurvey } from "./topic-survey";
-import { publicTopicsInOrder } from "./withdrawn-topics";
+import { topicsInDisplayOrder } from "./topic-order";
 import ControlPlaneTopic, { ControlPlaneCard } from "./ControlPlaneTopic";
 import KvReuseTopic, { KvReuseTopicCard } from "./KvReuseTopic";
 import AclGraphTopic, { AclGraphTopicCard } from "./AclGraphTopic";
@@ -54,9 +54,9 @@ export default function TopicPages({ index, error }: { index?: TopicIndex; error
   if (topicId && error) return <div className="overview-status-card error" role="alert">暂无可用的专题索引。<Link to="/reports">查看日报档案</Link></div>;
   if (topicId && !index) return <div className="overview-status-card" role="status">正在加载专题…</div>;
   if (topicId && !validIndex) return <div className="overview-status-card error" role="alert">专题索引格式不受支持。</div>;
-  const archiveTopics = validIndex ? publicTopicsInOrder(index.topics) : [];
+  const publishedTopics = validIndex ? topicsInDisplayOrder(index.topics) : [];
 
-  const topic = archiveTopics.find((row) => row.id === topicId);
+  const topic = publishedTopics.find((row) => row.id === topicId);
   if (topicId && !topic) {
     return (
       <div className="overview-status-card">
@@ -65,7 +65,7 @@ export default function TopicPages({ index, error }: { index?: TopicIndex; error
     );
   }
 
-  const totalTopicPRs = archiveTopics.reduce((sum, t) => sum + (t.id === "aclgraph" ? getAclGraphAnalysisStats().prs : (t.counts?.total ?? 0)), 0);
+  const totalTopicPRs = publishedTopics.reduce((sum, t) => sum + (t.id === "aclgraph" ? getAclGraphAnalysisStats().prs : (t.counts?.total ?? 0)), 0);
 
   return (
     <div className="topic-page">
@@ -98,7 +98,7 @@ export default function TopicPages({ index, error }: { index?: TopicIndex; error
             </div>
             <div className="topic-dir-summary">
               <div>
-                <strong>{archiveTopics.length}</strong>
+                <strong>{publishedTopics.length}</strong>
                 <span>核心专题</span>
               </div>
               <div>
@@ -109,7 +109,7 @@ export default function TopicPages({ index, error }: { index?: TopicIndex; error
           </header>
 
           <ul className="topic-directory">
-            {archiveTopics.map((row) =>
+            {publishedTopics.map((row) =>
               row.id === "distributed-inference-control-plane" ? (
                 <ControlPlaneCard key={row.id} topic={row} />
               ) : row.id === "kv-reuse" ? (
