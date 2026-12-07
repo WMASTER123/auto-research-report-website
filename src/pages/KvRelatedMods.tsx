@@ -105,9 +105,9 @@ export default function KvRelatedMods({ selectedProblem, onSelectProblem }: {
       : !data ? <p role="status">正在读取组内 MOD 索引…</p>
       : !reviewed ? <p>组内快照已更新。可从目录查看现行登记与实验条件。</p>
       : <>
-        <p>下列组件依据 <time dateTime={reviewed.asOf}>{reviewed.asOf}</time> 的组内快照核读。选择一个问题，查看组件作用于请求的哪一步，再对读相应论文或社区 PR 的实验条件。</p>
+        <p>下列组件依据 <time dateTime={reviewed.asOf}>{reviewed.asOf}</time> 的组内快照核读。选择一个案例，查看组件作用于请求的哪一步，再对读相应论文或社区 PR 的实验条件。</p>
         <div className="kv-related-layout">
-          <div className="kv-related-options" role="group" aria-label="按核心问题选择 MOD">
+          <div className="kv-related-options" role="group" aria-label="按案例选择 MOD">
             {KV_PROBLEMS.filter(problem => readings[problem.id]).map(problem =>
               <button type="button" key={problem.id} aria-label={`Q${problem.index} ${problem.shortTitle}`}
                 aria-controls="kv-mod-reading" aria-pressed={selectedProblem === problem.id} onClick={() => onSelectProblem(problem.id)}>

@@ -22,6 +22,66 @@ describe("published KV reuse topic", () => {
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+  it("leads from the principles guide to four research categories and their six analysis cases", () => {
+    open("/topics/kv-reuse");
+    expect(screen.queryByRole("navigation", { name: "四类研究问题" })).toBeNull();
+    expect(screen.queryByText("SGLang")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "核心原理阅读步骤" })).toBeTruthy();
+    const enter = screen.getByRole("link", { name: "进入专题剖析" });
+    expect(enter.getAttribute("href")).toBe("/topics/kv-reuse?view=analysis");
+    fireEvent.click(enter);
+    const chapters = [
+      ["跨请求共享与重复开销", ["SGLang", "ChunkAttention", "LazyAttention"], ["q1"]],
+      ["上下文依赖与复用范围", ["CacheBlend", "EPIC", "KVLink", "RelayCaching", "CacheSlide", "DroidSpeak"], ["q6"]],
+      ["缓存驻留与取回成本", ["CacheGen", "KVCache Cache in the Wild", "IMPRESS", "KVFlow", "Marconi"], ["q2", "q3", "q5"]],
+      ["缓存局部性与负载均衡", ["Parrot", "Preble", "Mooncake", "LMetric"], ["q4"]],
+    ] as const;
+    const navigation = within(screen.getByRole("navigation", { name: "四类研究问题" }));
+    expect(navigation.getAllByRole("button").map(button => button.textContent)).toEqual(chapters.map(([name]) => name));
+    for (const [name, papers, problemIds] of chapters) {
+      fireEvent.click(navigation.getByRole("button", { name }));
+      expect(navigation.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+      const chapter = within(document.getElementById("kv-research-panel")!);
+      expect(within(chapter.getByRole("list")).getAllByRole("link").map(link => link.textContent)).toEqual(papers);
+      const links = within(chapter.getByRole("navigation", { name: name + "的案例" })).getAllByRole("link");
+      expect(links.map(link => link.getAttribute("href"))).toEqual(problemIds.map(id => "/topics/kv-reuse?view=analysis&problem=" + id));
+    }
+  });
+
+  it("appends only the current token after prefill and shows what a prefix hit saves", () => {
+    open("/topics/kv-reuse");
+    const trace = within(screen.getByRole("figure", { name: "跟着「保修多久？」走一遍" }));
+    expect(trace.getAllByText("写入 K/V")).toHaveLength(3);
+    fireEvent.click(trace.getByRole("button", { name: "处理「两」" }));
+    expect(trace.getAllByText("已有 K/V")).toHaveLength(3);
+    expect(trace.getAllByText("写入 K/V")).toHaveLength(1);
+    expect(trace.getByText("「年」")).toBeTruthy();
+    fireEvent.click(trace.getByRole("button", { name: "处理「年」" }));
+    expect(trace.getAllByText("已有 K/V")).toHaveLength(4);
+    expect(trace.getByText("「。」")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "缓存仍在本机" }));
+    expect(screen.getByText("读取已有 KV")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "缓存已回收" }));
+    expect(screen.getByText("重算手册 KV")).toBeTruthy();
+    expect(screen.getByText("首 token 20 ms · 回答结束 60 ms")).toBeTruthy();
+  });
+
+  it("keeps transfer and routing estimates with their respective research categories", () => {
+    open("/topics/kv-reuse?view=analysis");
+    fireEvent.click(screen.getByRole("button", { name: "缓存驻留与取回成本" }));
+    fireEvent.click(screen.getByText("估算取回与重算的用时"));
+    expect(screen.getByText("67.5 ms")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "2 GiB/s" }));
+    expect(screen.getByText("130 ms")).toBeTruthy();
+    expect(screen.getByText(/可早 50 ms/).textContent).toContain("本机重算");
+    fireEvent.click(screen.getByRole("button", { name: "缓存局部性与负载均衡" }));
+    fireEvent.click(screen.getByText("估算排队与本地命中的取舍"));
+    expect(screen.getByText("20 ms")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "长队列 · 100 ms" }));
+    expect(screen.getByText("105 ms")).toBeTruthy();
+    expect(screen.getByText(/可早 25 ms/).textContent).toContain("去空闲的 B");
+  });
+
   it("recomputes whole-block reuse and the uncached tail", () => {
     open("/topics/kv-reuse");
     expect(screen.getByText(/共有 10 个相同 token，实际复用 8 个，仍需计算 4 个/)).toBeTruthy();
@@ -31,8 +91,10 @@ describe("published KV reuse topic", () => {
     expect(screen.getByText(/实际复用 0 个，仍需计算 12 个/)).toBeTruthy();
   });
 
-  it("describes the data moving on each route and links to the analysis", () => {
-    open("/topics/kv-reuse");
+  it("describes the data moving on each route in the locality research category", () => {
+    open("/topics/kv-reuse?view=analysis");
+    fireEvent.click(screen.getByRole("button", { name: "缓存局部性与负载均衡" }));
+    fireEvent.click(screen.getByText("沿路径看一次：移动请求，还是移动 KV？"));
     for (const [label, detail] of [
       ["路由到热副本", "转发请求"], ["同机跨实例", "同机 CPU 共享池"], ["跨节点回载", "远端节点的缓存"],
     ]) {
@@ -41,16 +103,19 @@ describe("published KV reuse topic", () => {
       expect(button.getAttribute("aria-pressed")).toBe("true");
       expect(screen.getByText(detail, { exact: true })).toBeTruthy();
     }
-    expect(screen.getByRole("link", { name: "进入专题剖析" }).getAttribute("href")).toContain("problem=q1");
   });
 
   it("updates the common recovery point and distinguishes context changes from position shifts", () => {
-    open("/topics/kv-reuse");
+    open("/topics/kv-reuse?view=analysis");
+    fireEvent.click(screen.getByRole("button", { name: "缓存驻留与取回成本" }));
+    fireEvent.click(screen.getByText("混合模型还要保留哪些状态？"));
     const checkpoint = screen.getByRole("button", { name: "在位置 80 加存快照" });
     expect(checkpoint.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(checkpoint);
     expect(checkpoint.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText(/共同恢复位置 80/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "上下文依赖与复用范围" }));
+    fireEvent.click(screen.getByText("对照：只换前文，或同时移动文档位置"));
     const longer = screen.getByRole("button", { name: "D 比 B 长 2 个 token" });
     fireEvent.click(longer);
     expect(screen.getByText("前文和位置都变了。")).toBeTruthy();
@@ -148,6 +213,17 @@ describe("published KV reuse topic", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "#66176" } });
     const cards = document.querySelectorAll("[data-card-id]");
     expect(Array.from(cards, card => card.getAttribute("data-card-id"))).toEqual(["pr-66176"]);
+  });
+
+  it("opens a category's case even if the previous search hid it", () => {
+    open("/topics/kv-reuse?view=analysis");
+    const search = screen.getByRole("searchbox") as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "#66176" } });
+    expect(document.getElementById("problem-q6")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "上下文依赖与复用范围" }));
+    fireEvent.click(screen.getByRole("link", { name: "换前文后的片段复用" }));
+    expect(search.value).toBe("");
+    expect(document.getElementById("problem-q6")).toBeTruthy();
   });
 
   it("places KV last in the topic search list with a loaded or pending index", () => {
