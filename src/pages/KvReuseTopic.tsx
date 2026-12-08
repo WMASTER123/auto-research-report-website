@@ -9,8 +9,8 @@ import type { Entry } from "./TopicPages";
 import { KvQuestionEvidence } from "./KvEvidenceFigures";
 import KvRelatedMods from "./KvRelatedMods";
 import KvReuseGuide from "./KvReuseGuide";
-import KvResearchQuestions from "./KvResearchQuestions";
-import { representativePaperCount, researchOrder } from "./kv-research-reading";
+import KvResearchQuestions, { KvReadingMatches } from "./KvResearchQuestions";
+import { representativePaperCount, researchCategories, researchOrder } from "./kv-research-reading";
 import { KV_DESCRIPTION, KV_PATH, KV_PROBLEMS } from "./kv-reuse";
 
 const sections = [{ id: "guide", label: "导引", search: "" }, { id: "analysis", label: "专题剖析", search: "view=analysis" }];
@@ -42,6 +42,12 @@ export default function KvReuseTopic({ entries }: { entries: readonly Entry[] })
     normalizedParams.set("part", "group-mods");
     if (selectedModProblem !== "q1") normalizedParams.set("modProblem", selectedModProblem);
   }
+  const requestedCategory = !problemId && !showMods && section === "analysis"
+    ? researchOrder.find(key => key === query.get("category")) : undefined;
+  if (requestedCategory) normalizedParams.set("category", requestedCategory);
+  const selectedCategory = requestedCategory
+    ?? researchOrder.find(key => researchCategories[key].cases.some(id => id === problemId))
+    ?? "sharing";
   const canonicalSearch = normalizedParams.toString();
   const needsNormalize = canonicalSearch !== query.toString();
   useEffect(() => {
@@ -56,6 +62,7 @@ export default function KvReuseTopic({ entries }: { entries: readonly Entry[] })
     const params = new URLSearchParams(canonicalSearch);
     params.delete("problem");
     params.delete("card");
+    params.delete("category");
     params.set("part", "group-mods");
     if (id === "q1") params.delete("modProblem");
     else params.set("modProblem", id);
@@ -68,10 +75,13 @@ export default function KvReuseTopic({ entries }: { entries: readonly Entry[] })
     sections={sections.map(item => ({ label: item.label, to: { pathname: KV_PATH, search: item.search },
       current: item.id === section ? "page" : undefined }))}>
     {section === "guide" ? <KvReuseGuide /> : <AclGraphAnalysis problems={KV_PROBLEMS} exactPrSearch
-      renderCaseIndex={openCase => <KvResearchQuestions key={problemId} problemId={problemId} openCase={openCase} />}
-      overviewDetail={<KvRelatedMods selectedProblem={selectedModProblem} onSelectProblem={selectModProblem} />} dailyEntries={entries} eyebrow="KV CACHE REUSE" evidenceHeading="论文与工程如何验证"
-      renderEvidence={problem => <KvQuestionEvidence problemId={problem.id} />} heading="论文与工程案例"
-      introduction="按案例查阅已有精读卡片、工程 PR 和实验条件。可用论文名、关键词或 PR 编号筛选下方卡片。"
+      renderCaseIndex={openCase => <KvResearchQuestions selected={selectedCategory} openCase={openCase}
+        onSelect={category => setQuery({ view: "analysis", category }, { replace: true })} />}
+      overviewDetail={<KvRelatedMods selectedProblem={selectedModProblem} onSelectProblem={selectModProblem} />} dailyEntries={entries} eyebrow="KV CACHE REUSE"
+      problemLabels={{ count: "个剖析案例", navigation: "剖析案例导航", opportunity: "论文与工程如何验证" }}
+      copy={{ scope: "四类研究问题对应下方六个工程案例。可按论文名、方法或 PR 编号查找证据，展开卡片查看实验条件和适用范围。" }}
+      renderPaperMatches={keyword => <KvReadingMatches keyword={keyword} />}
+      renderProblemFooter={problem => <KvQuestionEvidence problemId={problem.id} />} heading="论文与工程案例"
       repositorySummary={repositorySummary} />}
   </TopicDetailLayout>;
 }

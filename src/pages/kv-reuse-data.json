@@ -29,7 +29,7 @@
         "venueName": "ACL",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "多个序列同时解码时，共享物理页还能进一步节省注意力算子的读取时间。",
         "problem": {
           "scenario": "同一批中的多个序列并行生成下一个 token。每条序列有自己的查询向量，却都要访问同一份系统提示的键和值。",
@@ -88,7 +88,7 @@
         "venueName": "USENIX ATC",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "将会话历史 KV 暂存于主机或 SSD，下一轮只需为新增输入做 prefill。",
         "problem": {
           "scenario": "用户在同一会话中追问，前一轮的输入和回答成为下一轮的历史。两轮之间，显存还要服务其他会话。",
@@ -242,7 +242,7 @@
         "venueName": "MLSys",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "用前缀树发现可能被重复访问的分叉，在这些位置有选择地保存循环状态。",
         "problem": {
           "scenario": "在注意力与状态空间层混合的模型上，两次请求共用长前缀，但可能在任意 token 处分叉。循环层的中间状态不会像注意力 KV 那样逐 token 保留。",
@@ -408,7 +408,7 @@
         "venueName": "NeurIPS",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "先运行与驻留路径匹配较长的请求，延长共享块的可用时间。",
         "problem": {
           "scenario": "程序从相同的系统提示派生多条生成请求。缓存装不下所有分支时，接纳顺序会改变可保留的共享路径。",
@@ -465,7 +465,7 @@
         "venueName": "ACM TOCS",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "按文档顺序组织缓存，并把驱逐后重建前缀的代价计入优先级。",
         "problem": {
           "scenario": "两个检索请求都读到某文档，但排在该文档之前的检索结果可能不同。系统为文档序列保存状态，GPU 与主机各有容量限制。",
@@ -632,7 +632,7 @@
         "venueName": "ICLR",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "用匹配与待算长度决定优先复用还是拓宽候选，再比较候选副本的工作量。",
         "problem": {
           "scenario": "多个 GPU 副本独立处理长提示。相同工具描述可能只在某些副本驻留，来得最早的空闲副本却要从头 prefill。",
@@ -688,7 +688,7 @@
         "venueName": "ICLR",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "把同一前缀映射到两个候选副本，按预计首 token 延迟决定是否放弃最高命中。",
         "problem": {
           "scenario": "多副本服务收到大量共享热门前缀的请求。始终送往同一实例会形成长队，随意分散则需要反复计算这个前缀。",
@@ -846,7 +846,7 @@
         "venueName": "ICML",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "从提示的两端分别重算和加载，进度较快的一侧自然承担更多工作。",
         "problem": {
           "scenario": "执行节点缺少一段已存于外部的 KV。GPU 有空闲计算能力，I/O 链路也能并行取回缓存。",
@@ -905,7 +905,7 @@
         "venueName": "FAST",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "全局池扩大了可命中前缀的范围，网络拥塞会改写远端命中与本地重算的优劣。",
         "problem": {
           "scenario": "多个 prefill 节点处理带长历史的请求。同一前缀可能保存在别的节点，其访问代价取决于可用带宽和当时的拥塞程度。",
@@ -1011,7 +1011,7 @@
         "effectsAndLimits": {
           "resultSummary": "910B4 平均 TTFT 从 0.309 降至 0.173 s。",
           "experimentalConditions": "Qwen3-8B、固定 16K 前缀。910B4 服务端比较到达后加载与提前 2 秒发出提示，各 22 个请求；V100 为独立进程内对照。",
-          "limitations": "V100 空闲 2 秒时，20 次提示均未在请求到达前发布，平均 1.425 秒；提前窗口内推进引擎时，10 次均已发布，平均 0.369 秒。此开放 PR 依赖 #70491。"
+          "limitations": "V100 空闲 2 秒时，20 次提示均未在请求到达前发布，平均 1.425 秒；提前窗口内推进引擎时，10 次均已发布，平均 0.369 秒。作者在 #70245 组合分支上测得上述时延。#70499 拆分后依赖 #70491 的块预留机制，原测量仅供历史对照。"
         },
         "evidenceRefs": [
           {
@@ -1067,7 +1067,7 @@
         "venueName": "EuroSys",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "根据当前计算与旧 KV 的偏差筛选 token，集中修复受新前文影响较大的位置。",
         "problem": {
           "scenario": "问答系统拼接多个检索片段。某段文档有独立预计算的 KV，但此次请求给它加上其他文档作为前文。",
@@ -1126,7 +1126,7 @@
         "venueName": "SIGMOD",
         "venueTier": "peer_reviewed",
         "publicationStatus": "accepted",
-        "readDepth": "targeted",
+        "readDepth": "sections",
         "summaryLine": "从已有片段版本中选择适合当前前文的 KV，按上下文影响分配修复预算。",
         "problem": {
           "scenario": "同一份产品手册反复作为检索片段出现在问答提示中。系统可保留同一片段在不同前文下产生的多个缓存版本。",

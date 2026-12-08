@@ -61,3 +61,11 @@ export type ResearchCategoryKey = keyof typeof researchCategories;
 
 export const researchOrder = ["sharing", "context", "storage", "routing"] as const;
 export const representativePaperCount = researchOrder.reduce((total, key) => total + researchCategories[key].papers.length, 0);
+
+export function matchingReadings(keyword: string) {
+  const term = keyword.trim().toLowerCase();
+  if (!term) return [];
+  return researchOrder.flatMap(key => researchCategories[key].papers
+    .filter(([name, , , focus]) => (name + " " + focus).toLowerCase().includes(term))
+    .map(paper => ({ key, paper })));
+}

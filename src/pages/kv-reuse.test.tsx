@@ -42,10 +42,18 @@ describe("published KV reuse topic", () => {
       fireEvent.click(navigation.getByRole("button", { name }));
       expect(navigation.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
       const chapter = within(document.getElementById("kv-research-panel")!);
-      expect(within(chapter.getByRole("list")).getAllByRole("link").map(link => link.textContent)).toEqual(papers);
+      expect(within(chapter.getByRole("list")).getAllByRole("link").filter(link => link.hasAttribute("target")).map(link => link.textContent)).toEqual(papers);
       const links = within(chapter.getByRole("navigation", { name: name + "的案例" })).getAllByRole("link");
       expect(links.map(link => link.getAttribute("href"))).toEqual(problemIds.map(id => "/topics/kv-reuse?view=analysis&problem=" + id));
     }
+  });
+
+  it("restores a research category and finds readings without a full evidence card", () => {
+    open("/topics/kv-reuse?view=analysis&category=context");
+    expect(screen.getByRole("button", { name: "上下文依赖与复用范围" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "KVLink" } });
+    const matches = within(screen.getByRole("navigation", { name: "匹配的代表论文" }));
+    expect(matches.getByRole("link", { name: "KVLink" }).getAttribute("href")).toContain("neurips.cc");
   });
 
   it("appends only the current token after prefill and shows what a prefix hit saves", () => {

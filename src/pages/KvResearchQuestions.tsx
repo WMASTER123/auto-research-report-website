@@ -2,11 +2,14 @@ import { useState } from "react";
 import { ArrowRight, ArrowUpRight, Database, GitFork, Layers3, Network } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { AclGraphProblem } from "./aclgraph-analysis";
-import { KV_PROBLEMS, kvAnalysisLink } from "./kv-reuse";
-import { researchCategories, researchOrder, representativePaperCount, type ResearchCategoryKey } from "./kv-research-reading";
+import { KV_PROBLEMS, kvAnalysisLink, kvCardLink } from "./kv-reuse";
+import { matchingReadings, researchCategories, researchOrder, representativePaperCount, type ResearchCategoryKey } from "./kv-research-reading";
 import KvRouteFigure from "./KvRouteFigure";
 import { RecoveryFigure, CausalFigure } from "./KvGuideFigures";
 import "./KvGuideFigures.css";
+
+const readingsByName = new Map(KV_PROBLEMS.flatMap(problem =>
+  problem.papers.map(paper => [paper.paperId, kvCardLink(problem.id, paper.id)] as const)));
 
 const icons = { sharing: Layers3, context: GitFork, storage: Database, routing: Network };
 
@@ -53,23 +56,33 @@ function CostComparison({ scenario }: { scenario: keyof typeof costExamples }) {
   </figure>;
 }
 
-export default function KvResearchQuestions({ problemId, openCase }: {
-  problemId?: string;
+export function KvReadingMatches({ keyword }: { keyword: string }) {
+  const matches = matchingReadings(keyword);
+  if (!matches.length) return null;
+  return <nav aria-label="匹配的代表论文" className="kv-case-links">
+    <strong>相关书目</strong>
+    {matches.map(({ paper: [name, , , , url] }) =>
+      <a key={url} href={url} target="_blank" rel="noreferrer">{name}<ArrowUpRight size={14} aria-hidden="true" /></a>)}
+  </nav>;
+}
+
+export default function KvResearchQuestions({ selected, onSelect, openCase }: {
+  selected: ResearchCategoryKey;
+  onSelect: (key: ResearchCategoryKey) => void;
   openCase: (problem: AclGraphProblem) => void;
 }) {
-  const [selected, setSelected] = useState<ResearchCategoryKey>(() =>
-    researchOrder.find(key => researchCategories[key].cases.some(id => id === problemId)) ?? "sharing");
   const category = researchCategories[selected];
   const cases = KV_PROBLEMS.filter(problem => category.cases.some(id => id === problem.id));
 
   return <section className="kv-research" aria-labelledby="kv-research-title">
     <header className="kv-map-heading"><h2 id="kv-research-title">KV 复用的四类研究问题</h2>
       <span>2024–2026 · {representativePaperCount} 篇代表论文</span></header>
+    <p>按研究问题浏览代表论文，或从每类下方的「案例与证据」进入对应案例。六个案例收录了 11 篇论文的详细解读与 12 条工程 PR。</p>
     <nav className="kv-research-map" aria-label="四类研究问题">
       {researchOrder.map(key => {
         const Icon = icons[key];
         return <button type="button" key={key} className={"kv-" + key} aria-pressed={selected === key}
-          aria-controls="kv-research-panel" onClick={() => setSelected(key)}>
+          aria-controls="kv-research-panel" onClick={() => onSelect(key)}>
           <Icon size={18} aria-hidden="true" />{researchCategories[key].category}</button>;
       })}
     </nav>
@@ -80,10 +93,14 @@ export default function KvResearchQuestions({ problemId, openCase }: {
       </header>
       <p>{category.focus}</p>
       <div className="kv-reading-list"><h4>代表论文 · {category.papers.length} 篇</h4>
-        <ul>{category.papers.map(([title, venue, year, focus, url]) => <li key={title}>
+        <ul>{category.papers.map(([title, venue, year, focus, url]) => {
+          const detail = readingsByName.get(title.toLowerCase());
+          return <li key={title}>
           <a href={url} target="_blank" rel="noreferrer">{title}<ArrowUpRight size={14} aria-hidden="true" /></a>
           <small>{venue} · {year}</small><p>{focus}</p>
-        </li>)}</ul>
+          {detail && <Link to={detail}>查看解读<ArrowRight size={14} aria-hidden="true" /></Link>}
+        </li>;
+        })}</ul>
       </div>
       {selected === "context" && <details className="kv-deeper">
         <summary>对照：只换前文，或同时移动文档位置</summary>

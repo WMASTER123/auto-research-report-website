@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 
 LOG = logging.getLogger(__name__)
 MAX_BODY_BYTES = 16 * 1024
+MAX_CHAT_BODY_BYTES = 64 * 1024
 MAX_BODY_SECONDS = 10
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -139,6 +140,9 @@ class RequestBoundary:
         agent_turn = scope["method"] == "POST" and bool(
             re.fullmatch(r"/api/agent/sessions/[^/]+/turns", canonical_path or "")
         )
+        agent_memory_patch = scope["method"] == "PATCH" and bool(
+            re.fullmatch(r"/api/agent/memories/[^/]+", canonical_path or "")
+        )
         agent_events = scope["method"] == "GET" and bool(
             re.fullmatch(r"/api/agent/turns/[^/]+/events", canonical_path or "")
         )
@@ -148,6 +152,10 @@ class RequestBoundary:
             max_bytes, max_seconds = 1024 * 1024, 30
         elif notes_items or agent_turn:
             max_bytes, max_seconds = 128 * 1024, 15
+        elif agent_memory_patch:
+            max_bytes, max_seconds = 64 * 1024, 15
+        elif canonical_path == "/api/chat" and scope["method"] == "POST":
+            max_bytes = MAX_CHAT_BODY_BYTES
 
         async def safe_send(message):
             nonlocal started
