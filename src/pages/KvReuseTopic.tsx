@@ -9,6 +9,8 @@ import type { Entry } from "./TopicPages";
 import { KvQuestionEvidence } from "./KvEvidenceFigures";
 import KvRelatedMods from "./KvRelatedMods";
 import KvReuseGuide from "./KvReuseGuide";
+import KvResearchQuestions from "./KvResearchQuestions";
+import { representativePaperCount, researchOrder } from "./kv-research-reading";
 import { KV_DESCRIPTION, KV_PATH, KV_PROBLEMS } from "./kv-reuse";
 
 const sections = [{ id: "guide", label: "导引", search: "" }, { id: "analysis", label: "专题剖析", search: "view=analysis" }];
@@ -26,8 +28,8 @@ const repositorySummary = repositorySegments.map(({ label, count }) => label + "
 
 export function KvReuseTopicCard() {
   return <TopicDirectoryCard title="KV 复用" description={KV_DESCRIPTION} path={KV_PATH} sections={sections}
-    status="技术专题 · 问题驱动剖析" summary={stats.problems + " 个问题 · " + stats.prs + " 条工程 PR"}
-    detail={stats.papers + " 篇论文 · 单实例、多实例与外部缓存"} repositorySegments={repositorySegments} />;
+    status="技术专题 · 问题驱动剖析" summary={researchOrder.length + " 类研究问题 · " + stats.prs + " 条工程 PR"}
+    detail={representativePaperCount + " 篇代表论文 · " + stats.problems + " 个剖析案例"} repositorySegments={repositorySegments} />;
 }
 
 export default function KvReuseTopic({ entries }: { entries: readonly Entry[] }) {
@@ -60,13 +62,16 @@ export default function KvReuseTopic({ entries }: { entries: readonly Entry[] })
     setQuery(params, { replace: true });
   }
 
-  return <TopicDetailLayout title="KV 复用" subtitle="从跨请求精确前缀到文档片段复用"
+  return <TopicDetailLayout title="KV 复用" subtitle={section === "guide"
+    ? "从一次回答中的 KV 缓存，到两个请求之间的前缀复用。"
+    : "沿四类研究问题，对读代表论文、案例与工程证据。"}
     sections={sections.map(item => ({ label: item.label, to: { pathname: KV_PATH, search: item.search },
       current: item.id === section ? "page" : undefined }))}>
     {section === "guide" ? <KvReuseGuide /> : <AclGraphAnalysis problems={KV_PROBLEMS} exactPrSearch
+      renderCaseIndex={openCase => <KvResearchQuestions key={problemId} problemId={problemId} openCase={openCase} />}
       overviewDetail={<KvRelatedMods selectedProblem={selectedModProblem} onSelectProblem={selectModProblem} />} dailyEntries={entries} eyebrow="KV CACHE REUSE" evidenceHeading="论文与工程如何验证"
-      renderEvidence={problem => <KvQuestionEvidence problemId={problem.id} />} heading="前一次请求留下的 KV，能让下一次请求早多久收到回答？"
-      introduction="先在单实例上确定三个条件：前缀匹配到哪里、各层能从哪里恢复、请求获准运行时数据是否还在。多副本服务还要比较排队、搬运与重算的时间。若相同文档前面换了一段文字，还需检验复用后的答案质量。"
+      renderEvidence={problem => <KvQuestionEvidence problemId={problem.id} />} heading="论文与工程案例"
+      introduction="按案例查阅已有精读卡片、工程 PR 和实验条件。可用论文名、关键词或 PR 编号筛选下方卡片。"
       repositorySummary={repositorySummary} />}
   </TopicDetailLayout>;
 }

@@ -30,7 +30,7 @@ export function CausalFigure() {
   const [longer, setLonger] = useState(false);
   const start = longer ? 8 : 6;
   return <figure className="kv-figure kv-guide-plot">
-    <figcaption>C 的文本相同，模型在 C 处能看到什么？</figcaption>
+    <figcaption>读到手册 C 时，它前面是哪份条款？</figcaption>
     <div className="kv-route-options" role="group" aria-label="选择替换片段的长度">
       <button type="button" aria-pressed={!longer} onClick={() => setLonger(false)}>等长替换</button>
       <button type="button" aria-pressed={longer} onClick={() => setLonger(true)}>D 比 B 长 2 个 token</button>
@@ -45,6 +45,6 @@ export function CausalFigure() {
       旧 C 从位置 6 开始，前文是 A+B；新 C 从位置 {start} 开始，前文是 A+D。
       {longer ? "处理位置偏移后，仍需考虑不同前文对 C 的影响。" : "即使位置编码相同，C 在较深层的表示也可能改变。"}
     </p>
-    <small>每列为一个 token，假设使用稠密因果注意力。A、B、C、D 分别代表输入片段；两次请求中的 C 含完全相同的三个 token。</small>
+    <small>A 为共同指令，B、D 为不同地区的条款，C 为手册。每列代表一个 token。此处将手册缩成三个 token，假设模型使用稠密因果注意力。</small>
   </figure>;
 }

@@ -18,6 +18,7 @@ import "./aclgraph-analysis.css";
 export type AclGraphModalNavScope = "problem" | "global";
 export type AclGraphCardModalProps = {
   entry: AclGraphModalEntry;
+  groupLabel?: string;
   report?: Pick<Entry, "day" | "version" | "number">;
   problemCardTotal: number;
   globalCardTotal: number;
@@ -65,7 +66,7 @@ function FieldGrid({ fields }: { fields: readonly (readonly [string, string])[] 
 }
 
 export default function AclGraphCardModal({
-  entry, report, problemCardTotal, globalCardTotal, navScope, onNavScopeChange,
+  entry, groupLabel = "问题", report, problemCardTotal, globalCardTotal, navScope, onNavScopeChange,
   previous, next, onSelectEntry, onClose,
 }: AclGraphCardModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -73,7 +74,7 @@ export default function AclGraphCardModal({
   const { card, problem } = entry;
   const problemNumber = String(problem.index).padStart(2, "0");
   const position = navScope === "problem"
-    ? `问题 ${problemNumber} · 第 ${entry.problemCardIndex + 1} / ${problemCardTotal} 张`
+    ? `${groupLabel} ${problemNumber} · 第 ${entry.problemCardIndex + 1} / ${problemCardTotal} 张`
     : `全专题 · 第 ${entry.globalIndex + 1} / ${globalCardTotal} 张`;
   const venueBadge = card.kind === "paper" ? getVenueBadge(card.venueTier, card.venueName) : null;
   const arxivUrl = card.kind === "paper" && card.arxivId ? safeAnalysisUrl(`https://arxiv.org/abs/${card.arxivId}`) : undefined;
@@ -148,7 +149,7 @@ export default function AclGraphCardModal({
     >
       <header className="acl-modal-header">
         <div className="acl-modal-topbar">
-          <span className="acl-modal-breadcrumb">问题 {problemNumber} · {problem.shortTitle}</span>
+          <span className="acl-modal-breadcrumb">{groupLabel} {problemNumber} · {problem.shortTitle}</span>
           <span className="acl-modal-position">{position}</span>
           <button type="button" className="acl-modal-close" aria-label="关闭卡片详情" onClick={onClose}>×</button>
         </div>
@@ -258,7 +259,7 @@ export default function AclGraphCardModal({
         </button>
         <div className="acl-modal-controls">
           <div className="acl-scope-toggle" role="group" aria-label="卡片切换范围">
-            <button type="button" aria-pressed={navScope === "problem"} onClick={() => onNavScopeChange("problem")}>本问题内</button>
+            <button type="button" aria-pressed={navScope === "problem"} onClick={() => onNavScopeChange("problem")}>本{groupLabel}内</button>
             <button type="button" aria-pressed={navScope === "global"} onClick={() => onNavScopeChange("global")}>全专题</button>
           </div>
           <span className="acl-modal-readout" aria-live="polite">{position}</span>

@@ -1,34 +1,58 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { KV_PATH, KV_PROBLEMS, kvAnalysisLink } from "./kv-reuse";
-import KvRouteFigure from "./KvRouteFigure";
-import { ArrowRight, BookOpen, Boxes, Layers3, Network, GitBranch } from "lucide-react";
-import { RecoveryFigure, CausalFigure } from "./KvGuideFigures";
+import { ArrowRight, BookOpen } from "lucide-react";
+import { KV_PATH } from "./kv-reuse";
 import "./kv-reuse.css";
-import "./KvGuideFigures.css";
-
-const chapters = [
-  { id: "kv-guide-input", label: "重复的计算", icon: BookOpen },
-  { id: "kv-guide-prefix", label: "匹配前缀", icon: Boxes },
-  { id: "kv-guide-state", label: "恢复状态", icon: Layers3 },
-  { id: "kv-guide-placement", label: "选择副本与存储", icon: Network },
-  { id: "kv-guide-context", label: "改变前文", icon: GitBranch },
-];
-
-function jumpToChapter(id: string) {
-  const section = document.getElementById(id);
-  section?.focus({ preventScroll: true });
-  section?.scrollIntoView({ block: "start" });
-}
 
 const blockSize = 4;
 const firstRequest = Array.from("ABCDEFGHIJKL");
-const fragmentPaths = [
-  ["完整重算", "计算 A", "计算 D", "计算 C", "提供任务质量和延迟的参照。"],
-  ["精确前缀", "复用 A", "计算 D", "计算 C", "A 需满足块边界与驻留条件。"],
-  ["直接拼接", "复用 A", "计算 D", "沿用旧 C", "C 仍带有 B 的上下文，需评估质量损失。"],
-  ["选择性修复", "复用 A", "计算 D", "部分重算 C", "记录重算比例、输出质量和首 token 延迟。"],
+const steps = [
+  { id: "kv-guide-input", label: "读写 KV" },
+  { id: "kv-guide-share", label: "跨请求复用" },
+  { id: "kv-guide-prefix", label: "匹配边界" },
+  { id: "kv-guide-time", label: "收益与代价" },
 ];
+const exampleTokens = ["保修", "多久", "？", "两", "年", "。"];
+const decodeSteps = ["读入提问", "处理「两」", "处理「年」"];
+
+function DecodeTrace() {
+  const [step, setStep] = useState(0);
+  const processed = 3 + step;
+  const alreadyCached = step === 0 ? 0 : processed - 1;
+  return <figure className="kv-trace" aria-labelledby="kv-trace-title">
+    <figcaption id="kv-trace-title">跟着「保修多久？」走一遍</figcaption>
+    <div className="kv-route-options" role="group" aria-label="选择推理步骤">
+      {decodeSteps.map((label, index) => <button type="button" key={label} aria-pressed={step === index}
+        onClick={() => setStep(index)}>{label}</button>)}
+    </div>
+    <div aria-live="polite">
+      <div className="kv-trace-label">一层注意力中的 KV 缓存</div>
+      <div className="kv-trace-cells">{exampleTokens.slice(0, processed).map((token, index) =>
+        <div className={index < alreadyCached ? "kv-trace-old" : "kv-trace-new"} key={token}>
+          <b>{token}</b><small>{index < alreadyCached ? "已有 K/V" : "写入 K/V"}</small>
+        </div>)}</div>
+      <p>{step === 0 ? "预填充时，三个输入位置各自产生 K/V。最后一个位置的计算结果用于预测第一个回答 token。"
+        : <>本步只为「{exampleTokens[processed - 1]}」计算新的 Q、K、V。它的 Q 与前面 {alreadyCached} 个位置及自身的 K 匹配，再汇总对应的 V。</>}</p>
+      <p className="kv-trace-prediction">本步预测 <b>「{exampleTokens[processed]}」</b></p>
+    </div>
+    <small>按图中片段示意分词和生成结果；每一层都维护自己的缓存。</small>
+  </figure>;
+}
+
+function SharedManual() {
+  const [warm, setWarm] = useState(false);
+  return <figure className="kv-manual">
+    <figcaption><BookOpen size={18} aria-hidden="true" /> 第二个人发来同一份手册</figcaption>
+    <div className="kv-route-options" role="group" aria-label="前一次请求的手册缓存">
+      <button type="button" aria-pressed={!warm} onClick={() => setWarm(false)}>缓存已回收</button>
+      <button type="button" aria-pressed={warm} onClick={() => setWarm(true)}>缓存仍在本机</button>
+    </div>
+    <div className="kv-request-line"><b>小林</b><span>计算手册 KV</span><span>处理保修问题</span></div>
+    <div className="kv-request-line"><b>小周</b><span className={warm ? "is-reused" : undefined}>{warm ? "读取已有 KV" : "重算手册 KV"}</span><span>处理退货问题</span></div>
+    <p aria-live="polite">{warm ? "小周的请求引用手册已有的 KV。计算退货问题时，注意力仍会读取这些 KV，再生成小周自己的回答。" : "手册的 KV 已经释放。小周得等模型重新处理整份手册，再处理退货问题。"}</p>
+    <small>假设使用相同的模型、输入配置和共享权限，手册末端正好落在完整缓存块的边界。</small>
+  </figure>;
+}
 
 function PrefixFigure() {
   const [common, setCommon] = useState(10);
@@ -36,12 +60,12 @@ function PrefixFigure() {
   const reused = available ? Math.floor(common / blockSize) * blockSize : 0;
   const secondRequest = firstRequest.map((token, i) => i < common ? token : token.toLowerCase());
   return <figure className="kv-figure">
-    <figcaption>两次请求如何映射到物理块</figcaption>
+    <figcaption>拖动分叉点，看看能跳过几个完整块</figcaption>
     <div className="kv-controls">
       <label>相同前缀长度 <output>{common}</output>
         <input aria-label="相同前缀长度" type="range" min="0" max="11" value={common}
           onChange={event => setCommon(Number(event.target.value))} /></label>
-      <label><input type="checkbox" checked={available} onChange={event => setAvailable(event.target.checked)} /> 旧块仍驻留且共享域相同</label>
+      <label><input type="checkbox" checked={available} onChange={event => setAvailable(event.target.checked)} /> 旧块仍在显存</label>
     </div>
     {[firstRequest, secondRequest].map((tokens, row) => <div className="kv-token-row" key={row}>
       <strong>{row === 0 ? "初次请求" : "后续请求"}</strong>
@@ -54,68 +78,73 @@ function PrefixFigure() {
       })}
     </div>)}
     <p aria-live="polite">共有 {common} 个相同 token，实际复用 {reused} 个，仍需计算 {firstRequest.length - reused} 个。</p>
-    <small>教学设定：普通稠密因果模型、顺序输入、块长 4。字母代表 token，大小写表示不同 token；第二个请求至少有一个不同的尾部 token。</small>
+    {available && common > reused && <p>余下的 {firstRequest.length - reused} 个中，有 {common - reused} 个也见过，只是它们所在的块已经分叉。</p>}
+    <small>教学设定：相同模型与共享域、普通稠密因果模型、顺序输入、块长 4。字母代表 token，大小写表示不同 token；第二个请求至少有一个不同的尾部 token。</small>
+  </figure>;
+}
+
+function LatencyExample() {
+  return <figure className="kv-figure kv-latency">
+    <figcaption>同一个退货问题，从收到输入到回答结束</figcaption>
+    <p>假设重算手册用 60 ms，处理新提问并得到首个 token 用 20 ms，后续逐步生成用 40 ms。</p>
+    <div className="kv-latency-key" aria-hidden="true"><span>重算手册</span><span>处理提问</span><span>后续生成</span></div>
+    {[{ label: "冷缓存", prefix: 60 }, { label: "前缀命中", prefix: 0 }].map(({ label, prefix }) =>
+      <div className="kv-latency-row" key={label}><b>{label}</b>
+        <div><div className="kv-latency-track" aria-hidden="true">
+          {prefix > 0 && <i className="kv-latency-prefix" />}<i className="kv-latency-suffix" /><i className="kv-latency-decode" />
+        </div><span>首 token {prefix + 20} ms · 回答结束 {prefix + 60} ms</span></div>
+      </div>)}
+    <small>教学估算，两个请求使用相同设备、输出长度和解码速度，忽略排队与缓存查找开销。两行采用同一时间刻度。</small>
   </figure>;
 }
 
 export default function KvReuseGuide() {
   return <article className="kv-guide">
-    <nav className="kv-guide-nav" aria-label="导引章节">{chapters.map(({ id, label, icon: Icon }) =>
-      <button type="button" key={id} onClick={() => jumpToChapter(id)}>
-        <Icon size={15} aria-hidden="true" />{label}
-      </button>)}</nav>
-    <section id="kv-guide-input" tabIndex={-1} aria-labelledby="kv-input-title">
-      <h2 id="kv-input-title">同一份手册，模型为什么要读两遍？</h2>
-      <p>两位用户提交同一份手册，一位问保修期，另一位问退换流程。对因果语言模型而言，手册里的 token 看不到后面的提问。在相同模型与输入配置下，处理这段公共前文时，每层注意力需要的键（Key）和值（Value）都可以沿用。把第一次请求算好的 KV 留给第二次请求，就是跨请求精确前缀复用。</p>
-      <figure className="kv-figure"><figcaption>从收到手册到给出第一个回答 token</figcaption>
-        <div className="kv-sequence"><strong>请求一</strong><span>计算手册的 KV</span><span>计算保修问题</span><b>首 token</b></div>
-        <div className="kv-sequence"><strong>请求二</strong><span className="kv-saved">引用手册的 KV</span><span>计算退换问题</span><b>首 token</b></div>
-        <small>每一行从左到右表示一次请求。示意假设手册末端恰为完整块边界，且缓存仍驻留。框宽表示处理顺序，实际耗时取决于模型与负载。</small>
-      </figure>
-      <p>第一次回答前，模型要先处理输入（prefill）。模型生成答案时，每次解码（decode）还会读取本次请求的历史 KV。跨请求复用省去的是第二次 prefill 中重复的那部分，因此可以先比较从请求到达到输出首个 token 的时间（TTFT）。</p>
+    <nav className="kv-steps" aria-label="核心原理阅读步骤">
+      {steps.map(({ id, label }, i) => <button type="button" key={id} onClick={() => {
+        const section = document.getElementById(id);
+        section?.focus({ preventScroll: true });
+        section?.scrollIntoView({ block: "start" });
+      }}><span>{i + 1}</span>{label}</button>)}
+    </nav>
+    <section id="kv-guide-input" className="kv-opening" tabIndex={-1} aria-labelledby="kv-how-title">
+      <div className="kv-opening-copy">
+        <h2 id="kv-how-title">模型已经读过的文字，<br />生成下一个词时还要算什么？</h2>
+        <p>问模型「保修多久？」，它要先读完提问，才能给出「两」；再把「两」接到输入末尾，预测「年」。模型读写文字的基本单位叫 <b>token</b>，可以是一个字、词的一部分或标点。</p>
+        <p>在每一层注意力里，当前位置产生一个查询 <b>Q</b>。它用 Q 与可见位置的键 <b>K</b> 匹配，再按匹配程度汇总这些位置的值 <b>V</b>。预测下一个 token 时，新的查询仍会用到前面那些 K 和 V。</p>
+        <details className="kv-deeper"><summary>为什么通常只缓存 K 和 V？</summary>
+          <p>前一个位置的 Q 已经完成了当时的查询。到了新位置，模型要用这个位置自己的 Q 去查询历史；原来各个位置的 K 和 V 正好是这次查询要读取的两组数据。</p>
+        </details>
+      </div>
+      <DecodeTrace />
+      <p className="kv-opening-end"><strong>KV Cache 就是各层为已处理位置留下的键和值。</strong>第一次集中处理输入叫预填充（prefill）。之后逐步生成叫解码（decode）：每步读取已存的 K/V，追加当前 token 的 K/V。历史位置可以省下重复计算，新位置仍要做一次前向计算。</p>
     </section>
-    <section id="kv-guide-prefix" tabIndex={-1} aria-labelledby="kv-prefix-title">
-      <h2 id="kv-prefix-title">十个 token 相同，为什么可能只跳过八个？</h2>
-      <p>vLLM 按块管理 KV。完整块的身份由父块、块内 token 以及适用的附加信息共同确定，例如适配器、多模态输入或隔离盐值。服务从输入开头查找连续可用的块，遇到分叉或缺失就停下。试着改变相同 token 的数量，观察实际命中何时跳到下一个整块。</p>
+
+    <section className="kv-chapter kv-share-principle" id="kv-guide-share" tabIndex={-1} aria-labelledby="kv-share-title">
+      <div><h2 id="kv-share-title">为什么另一个人的请求也能用这份 KV？</h2>
+        <p>小林和小周都先贴上同一份产品手册，一个在末尾问保修，另一个问退货。在因果语言模型中，一个位置只能看见自己以及左边的内容。处理手册最后一页时，后面的提问还影响不到它。</p>
+        <p>因此，在模型、位置和输入配置相同的条件下，从开头连续相同的那段 token 会产生可沿用的 K/V。若服务保留了手册的完整缓存，就能从两人提问分叉的地方继续计算。这就是<strong>跨请求的精确前缀复用</strong>。</p>
+      </div>
+      <SharedManual />
+    </section>
+
+    <section className="kv-chapter" id="kv-guide-prefix" tabIndex={-1} aria-labelledby="kv-prefix-title">
+      <h2 id="kv-prefix-title">有 10 个 token 相同，为什么只跳过 8 个？</h2>
+      <p>服务通常把若干连续位置的 K/V 放进一个块，供多个请求引用。下面假设只共享完整块，块长为 4。从左往右寻找共同前缀：前两块都相同，第三块只要有一个位置分叉，这一块就要重新计算。</p>
       <PrefixFigure />
-      <p>命中时，新请求引用已有物理块。旧请求结束后会释放自己的引用，空闲块在被回收前仍可能再次命中。图中刻意保留了不同的尾部；若整段输入完全相同，还需考虑引擎如何取得预测下一个 token 所需的 logits。</p>
-      <p className="kv-reading"><a href="https://docs.vllm.ai/en/stable/design/prefix_caching/">vLLM 块键与缓存生命周期</a> · <Link to={kvAnalysisLink("q1")}>查看查询与共享读取的证据</Link></p>
+      <p>这也解释了“前缀”的意义：若在手册前插入不同的地区条款，即使后面的手册文字逐字相同，它看到的前文也变了。精确匹配在首次分叉处停止。</p>
     </section>
-    <section id="kv-guide-state" tabIndex={-1} aria-labelledby="kv-state-title">
-      <h2 id="kv-state-title">块查到了，模型一定能从这里接着算吗？</h2>
-      <p>稠密注意力层按位置保留 KV；混合模型中的循环层还需要对应时刻的内部状态。若只在少数位置保存循环状态，服务要找到各层都能恢复的最近位置。</p>
-      <RecoveryFigure />
-      <p>当多个请求争用显存，优先处理快要失去热前缀的请求可能节省下一次重算；它也可能延长其他请求的排队时间。缓存管理器决定先回收哪个块，接纳策略决定先运行谁，两种机制需要分别比较。</p>
-      <figure className="kv-figure"><figcaption>接纳顺序如何改变重算次数</figcaption>
-        <div className="kv-sequence"><strong>Y 先运行</strong><span>原有热块 X</span><span>算 Y，淘汰 X</span><b>重算 X</b></div>
-        <div className="kv-sequence"><strong>X 先运行</strong><span className="kv-saved">命中热块 X</span><span>Y 等待后运行</span><b>只需算 Y</b></div>
-        <small>教学设定：两个已到达的请求串行执行，各有一个不同的等长可缓存前缀，缓存容量只能容纳其中一个。真实服务还需评估持续到达时冷请求的等待分布。</small>
-      </figure>
+
+    <section className="kv-chapter" id="kv-guide-time" tabIndex={-1} aria-labelledby="kv-time-title">
+      <h2 id="kv-time-title">用户能早多久看到第一个回答 token？</h2>
+      <p>用户发出请求到看到首个 token 的等待叫 TTFT。前缀命中直接减少本次 prefill 的重复工作；处理新提问仍要读取手册的 KV，后面的回答也仍要逐步生成。</p>
+      <LatencyExample />
+      <p>保存更多前缀需要更多内存。相同开头再次出现、缓存仍可访问时，之前投入的空间才换得回这次节省的计算。实际收益还取决于输入有多长，以及请求在队列里等了多久。</p>
+      <p className="kv-further">原理参考　<a href="https://huggingface.co/docs/transformers/main/cache_explanation">注意力与 KV Cache</a> · <a href="https://docs.vllm.ai/en/stable/features/automatic_prefix_caching/">vLLM 的自动前缀缓存</a></p>
     </section>
-    <section id="kv-guide-placement" tabIndex={-1} aria-labelledby="kv-placement-title">
-      <h2 id="kv-placement-title">数据留在别处，移动请求还是移动 KV？</h2>
-      <p>多实例描述由谁执行请求，外部缓存描述 KV 存在哪里。一个空闲副本既可以从同机 CPU 池取回另一副本发布的块，也可以跨网络读取远端块。切换下图，观察哪条边上流动的是请求，哪条边上流动的是 KV。</p>
-      <KvRouteFigure />
-      <p>以无重叠的简化模型估算，回载时间等于固定开销加上 KV 字节数除以有效带宽。假设重算需 80 ms、KV 大小为 256 MiB、固定开销为 5 ms，有效带宽为 4 GiB/s 时回载需 67.5 ms；降到 2 GiB/s 时则需 130 ms。运行时传输与计算可以重叠，实测还应计入排队和设备就绪时间。</p>
-    </section>
-    <section id="kv-guide-context" tabIndex={-1} aria-labelledby="kv-context-title">
-      <h2 id="kv-context-title">A+B+C 换成 A+D+C，还能复用 C 吗？</h2>
-      <p>检索系统经常把同一份文档放进不同的请求。设两个请求的公共指令为 A，末尾文档都是 C，中间检索到的材料却从 B 换成 D。精确前缀可以延伸到 A 的末端；如果还想沿用 C，就需要考察 C 与前文的依赖。</p>
-      <CausalFigure />
-      <figure className="kv-figure"><figcaption>同一个新请求的四种处理方式</figcaption>
-        <div className="kv-fragments">{fragmentPaths.map(([name, a, d, c, note]) =>
-          <div key={name}><strong>{name}</strong><span>{a}</span><span>{d}</span><span className={name === "选择性修复" ? "kv-repaired" : name === "直接拼接" ? "kv-old-context" : undefined}>{c}</span><small>{note}</small></div>)}</div>
-      </figure>
-      <p>CacheBlend 利用层间 KV 偏差选择要重算的 token；Cache-Craft 估计缓存片段对旧上下文的依赖，再选择修复位置。两者都需要用同一问答任务检验修复后保留了多少质量，以及用户要等多久才能收到首 token。<Link to={kvAnalysisLink("q6")}>阅读两篇论文及工程对照</Link></p>
-    </section>
-    <section className="kv-bridge" aria-labelledby="kv-bridge-title">
-      <p className="kv-step">从导引进入专题剖析</p>
-      <h2 id="kv-bridge-title">当同一段上下文进入真实服务</h2>
-      <p>第二位用户能否少等一会儿，取决于服务在哪个位置接续计算。单实例先看块是否相同、各层能否恢复，以及轮到请求时块是否还在。增加副本和外部缓存后，还要决定把请求送到哪里、为取回 KV 等多久。若变化发生在文档中间，就要同时检验回答质量。</p>
-      <p>以下六个问题按这些服务决策组织。混合模型的状态恢复和 RAG 文档修复各有适用场景。论文给出对照实验，社区 PR 展示具体实现与测量条件。</p>
-      <nav className="kv-question-links" aria-label="按问题阅读证据">{KV_PROBLEMS.map(p => <Link to={kvAnalysisLink(p.id)} key={p.id}>Q{p.index} · {p.shortTitle}</Link>)}</nav>
-      <p><Link to={KV_PATH + "?view=analysis&part=group-mods"}>查看相关组内 MOD 与验证记录</Link></p>
-      <Link className="kv-enter" to={kvAnalysisLink("q1")}>进入专题剖析 <ArrowRight size={18} aria-hidden="true" /></Link>
-    </section>
+
+    <footer className="kv-guide-footer"><p>如果前文换了、缓存被移走，或持有缓存的机器正在排队，这次请求还省得下时间吗？带着这条手册请求，继续看论文和工程实现怎样回答。</p>
+      <Link className="kv-enter" to={KV_PATH + "?view=analysis"}>进入专题剖析 <ArrowRight size={16} aria-hidden="true" /></Link>
+    </footer>
   </article>;
 }
