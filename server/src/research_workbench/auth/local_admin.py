@@ -10,6 +10,7 @@ from uuid import uuid4
 from ..archive_contract import (
     ARCHIVE_MIGRATION_PENDING,
     EXPECTED_WEBSITE_TABLES,
+    WORKSPACE_TABLES,
     require_archive_schema,
 )
 from ..local_admin import _AdminStore, _check_target
@@ -21,6 +22,7 @@ from .passwords import (
     normalize_local_username,
     validate_local_username,
 )
+from .store import _has_member_authz
 
 
 def add_commands(commands):
@@ -32,6 +34,7 @@ def add_commands(commands):
         source.add_argument("--data-dir", type=Path)
         source.add_argument("--config", type=Path)
         command.add_argument("--username", required=True)
+        command.add_argument("--revocation-dir", type=Path)
         if action != "disable":
             command.add_argument("--password-out", type=Path, required=True)
         if action == "provision":
@@ -95,7 +98,7 @@ def _password_file(destination, password):
 
 
 @contextmanager
-def _store(data_dir):
+def _store(data_dir, *, revocation_dir=None):
     directory = explicit_path(data_dir)
     for name in (ARCHIVE_MIGRATION_PENDING, "restore-pending.json"):
         marker = directory / name
@@ -109,9 +112,22 @@ def _store(data_dir):
                 r[0]
                 for r in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
             }
-            if {
-                name for name in tables if not name.startswith("sqlite_")
-            } - EXPECTED_WEBSITE_TABLES:
+            expected = EXPECTED_WEBSITE_TABLES
+            if "wb_runtime_meta" in tables and "key" in {
+                r[1] for r in connection.execute("PRAGMA table_info(wb_runtime_meta)")
+            }:
+                versions = connection.execute(
+                    "SELECT value FROM wb_runtime_meta WHERE key='workbench_schema_version'"
+                ).fetchall()
+                if versions == [("4",)]:
+                    from ..agent_storage.control_schema import EXPECTED_WEBSITE_V4_TABLES
+
+                    expected = EXPECTED_WEBSITE_V4_TABLES
+            actual = {name for name in tables if not name.startswith("sqlite_")}
+            expected = expected - WORKSPACE_TABLES
+            if actual & WORKSPACE_TABLES:
+                expected |= WORKSPACE_TABLES
+            if actual - expected or ("wb_agent_meta" in expected and actual != expected):
                 raise ValueError("legacy or unknown database cannot be adopted")
     with ExitStack() as resources:
         directory_fd = open_private_directory(directory, create=True)
@@ -129,6 +145,7 @@ def _store(data_dir):
             raise ValueError("database must be a regular file with one link")
         os.fchmod(database_fd, 0o600)
         store = _AdminStore(database, directory_fd, (metadata.st_dev, metadata.st_ino))
+        store.revocation_dir = revocation_dir
         store.initialize()
         yield store
         store.check_database()
@@ -143,6 +160,7 @@ def manage_local_admin(
     rotate=False,
     daily_limit=5,
     active_limit=1,
+    revocation_dir=None,
 ):
     username = validate_local_username(username)
     username_norm = normalize_local_username(username)
@@ -170,10 +188,19 @@ def manage_local_admin(
         }
     ):
         raise ValueError("password output conflicts with database state")
-    with _store(directory) as store:
+    with _store(directory, revocation_dir=revocation_dir) as store:
+        # Offline admin uses the same enrolled authority and replay gate as online auth.
+        with store.connection() as connection:
+            from ..agent_storage.revocation_log import ensure_control_revocations_replayed
+
+            ensure_control_revocations_replayed(
+                directory, connection=connection, revocation_dir=revocation_dir
+            )
 
         def change(encoded=None):
             with store.transaction() as connection:
+                v4 = _has_member_authz(connection)
+                epoch_update = ", authz_version=authz_version+1" if v4 else ""
                 row = store._local_credential(connection, username_norm)
                 if row and (row[1] is not None or row[3] != 1 or row[7] != "local"):
                     raise ValueError("existing credential is not a local administrator")
@@ -201,7 +228,8 @@ def manage_local_admin(
                     ):
                         raise ValueError("cannot disable the last active administrator")
                     connection.execute(
-                        "UPDATE wb_auth_members SET status='disabled' WHERE user_id=?", (user_id,)
+                        f"UPDATE wb_auth_members SET status='disabled'{epoch_update} WHERE user_id=?",
+                        (user_id,),
                     )
                     connection.execute(
                         "UPDATE wb_auth_local_credentials SET disabled_at=?,updated_at=? WHERE user_id=?",
@@ -214,13 +242,17 @@ def manage_local_admin(
                         (encoded, now, now, user_id),
                     )
                     connection.execute(
-                        "UPDATE wb_auth_members SET status='active' WHERE user_id=?", (user_id,)
+                        f"UPDATE wb_auth_members SET status='active'{epoch_update} WHERE user_id=?",
+                        (user_id,),
                     )
                     event, reason = "local_admin.rotate_password", "password_rotated"
                 else:
                     connection.execute(
-                        "INSERT INTO wb_auth_members(user_id,github_id,github_login,username,display_name,is_admin,status,daily_generation_limit,active_job_limit,created_at,last_login_at,auth_provider) "
-                        "VALUES(?,NULL,'',?,?,1,'active',?,?,?,NULL,'local')",
+                        "INSERT INTO wb_auth_members(user_id,github_id,github_login,username,display_name,is_admin,status,daily_generation_limit,active_job_limit,created_at,last_login_at,auth_provider"
+                        + (",role,authz_version" if v4 else "")
+                        + ") VALUES(?,NULL,'',?,?,1,'active',?,?,?,NULL,'local'"
+                        + (",'admin',1" if v4 else "")
+                        + ")",
                         (user_id, username, username, daily_limit, active_limit, now),
                     )
                     connection.execute(
@@ -235,6 +267,12 @@ def manage_local_admin(
                     )
                 store._audit(connection, None, event, user_id)
                 store.check_database(connection)
+                if v4 and row:
+                    from ..agent_storage.revocation_log import record_member_authz
+
+                    record_member_authz(
+                        connection, directory, user_id, revocation_dir=revocation_dir
+                    )
                 return {
                     "operation": event.replace("_", "-", 1).replace(
                         "rotate_password", "rotate-password"
@@ -263,11 +301,16 @@ def run_command(args):
         from ..runner import load_configuration
 
         config_path = explicit_path(args.config, exists=True)
-        data_dir = WorkbenchConfig.from_env(load_configuration(config_path)).data_dir
+        config = WorkbenchConfig.from_env(load_configuration(config_path))
+        data_dir = config.data_dir
         if args.local_action != "disable" and explicit_path(args.password_out) == config_path:
             raise ValueError("password output conflicts with configuration")
     else:
         data_dir = args.data_dir
+    revocation_dir = getattr(args, "revocation_dir", None)
+    if revocation_dir is None and args.config and config.revocation_dir != data_dir / "revocations":
+        revocation_dir = config.revocation_dir
+    # An unspecified conventional root must defer to an enrolled layout binding.
     return manage_local_admin(
         data_dir,
         args.username,
@@ -276,4 +319,5 @@ def run_command(args):
         rotate=getattr(args, "rotate", False),
         daily_limit=getattr(args, "daily_limit", 5),
         active_limit=getattr(args, "active_limit", 1),
+        revocation_dir=revocation_dir,
     )

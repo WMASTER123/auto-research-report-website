@@ -8,7 +8,9 @@ import {
   VLLM_STATUS_BADGES,
   findAclGraphCardById,
   formatRepositoryLabel,
+  formatPrStateBadge,
   getAclGraphAnalysisStats,
+  getAclGraphRepositoryCounts,
   getAdjacentAclGraphCards,
   getVenueBadge,
   type AclGraphCard,
@@ -47,7 +49,9 @@ export function filterAclGraphProblems(problems: readonly AclGraphProblem[], kin
     const papers = kindFilter === "pr" ? [] : problem.papers.filter(matches);
     const prs = kindFilter === "paper" ? [] : problem.prs.filter(matches);
     return { problem, papers, prs, totalVisible: papers.length + prs.length };
-  }).filter(row => row.totalVisible > 0 || (kindFilter === "all" && terms.length === 0));
+  }).filter(row => row.totalVisible > 0 || (kindFilter === "all" && (
+    terms.length === 0 || terms.every(term => searchText(row.problem.gap).concat(" ", row.problem.title).toLowerCase().includes(term))
+  )));
 }
 
 function scrollToProblem(problemId: string) {
@@ -69,7 +73,7 @@ function SummaryCard({ card, onOpen }: { card: AclGraphCard; onOpen: () => void 
         <AclGraphBadge badge={READ_DEPTH_BADGES[card.readDepth]} />
       </> : <>
         <span className="acl-summary-repository">{formatRepositoryLabel(card.repository)} #{card.number}</span>
-        <AclGraphBadge badge={VLLM_STATUS_BADGES[card.vllmStatus]} />
+        <AclGraphBadge badge={card.state === "closed" ? formatPrStateBadge(card.state) : VLLM_STATUS_BADGES[card.vllmStatus]} />
         <AclGraphBadge badge={ASCEND_APPLICABILITY_BADGES[card.ascendApplicability]} />
       </>}
     </span>
@@ -81,18 +85,62 @@ function SummaryCard({ card, onOpen }: { card: AclGraphCard; onOpen: () => void 
   </button>;
 }
 
-export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading, introduction, overviewDetail, exactPrSearch, repositorySummary, dailyEntries, renderEvidence, eyebrow = "PROBLEM-DRIVEN RESEARCH GAP ANALYSIS", evidenceHeading = "研究机会（Research Gap）" }: {
-  problems?: readonly AclGraphProblem[];
-  heading?: string;
-  introduction?: string;
-  overviewDetail?: ReactNode;
-  exactPrSearch?: boolean;
+type ProblemLabels = {
+  background: string; progress: string; opportunity: string; count: string;
+  navigation: string; papers: string; empty: string;
+};
+
+export type AnalysisCopy = {
   eyebrow?: string;
-  evidenceHeading?: string;
-  renderEvidence?: (problem: AclGraphProblem) => ReactNode;
+  title?: string;
+  scope?: string;
+  background?: string;
+  progress?: string;
+  opportunity?: string;
+  paperGroup?: string;
+  showStepTags?: boolean;
+};
+
+export default function AclGraphAnalysis({
+  problems = ACLGRAPH_PROBLEMS,
+  heading = "以真实工程与学术痛点为纲，剥离伪 Gap，逐一拆解论文与社区 PR",
+  eyebrow = "PROBLEM-DRIVEN RESEARCH GAP ANALYSIS",
+  testId = "aclgraph-analysis",
+  problemLabels,
+  renderProblemFooter,
+  renderCaseIndex,
+  renderPaperMatches,
+  overviewDetail,
+  repositorySummary,
+  exactPrSearch,
+  dailyEntries,
+  globalScopeLabel,
+  copy = {},
+  renderRelatedEvidence,
+  renderProgressLinks,
+}: {
+  problems?: readonly AclGraphProblem[]; heading?: string; eyebrow?: string; testId?: string;
+  problemLabels?: Partial<ProblemLabels>;
+  globalScopeLabel?: string;
+  renderPaperMatches?: (keyword: string) => ReactNode;
+  renderCaseIndex?: (openCase: (problem: AclGraphProblem) => void) => ReactNode;
+  overviewDetail?: ReactNode;
   repositorySummary?: string;
+  exactPrSearch?: boolean;
   dailyEntries?: readonly Pick<Entry, "workId" | "day" | "version" | "number">[];
+  renderProblemFooter?: (problem: AclGraphProblem) => ReactNode;
+  copy?: AnalysisCopy;
+  renderRelatedEvidence?: (problem: AclGraphProblem) => ReactNode;
+  renderProgressLinks?: (problem: AclGraphProblem) => ReactNode;
 }) {
+  const labels: ProblemLabels = {
+    background: copy.background ?? "背景（痛点与场景）",
+    progress: copy.progress ?? "现有工作局限",
+    opportunity: copy.opportunity ?? "研究机会（Research Gap）",
+    count: "大核心问题", navigation: "核心问题导航", papers: "学术论文精读",
+    empty: "专题剖析内容正在装载中，稍后将展示 6 大核心问题与 48 张精读卡片。",
+    ...problemLabels,
+  };
   const [query, setQuery] = useSearchParams();
   const [kindFilter, setKindFilter] = useState<AclGraphCardFilter>("all");
   const [keyword, setKeyword] = useState("");
@@ -100,8 +148,8 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
   const [activeProblemId, setActiveProblemId] = useState(() => problems.find(problem => problem.id === query.get("problem"))?.id ?? problems[0]?.id);
   const jumpFrame = useRef<number | undefined>(undefined);
   const stats = getAclGraphAnalysisStats(problems);
+  const otherRepositories = Object.entries(getAclGraphRepositoryCounts(problems)).filter(([repository]) => !["vllm-project/vllm", "vllm-project/vllm-ascend"].includes(repository));
   const filteredProblems = filterAclGraphProblems(problems, kindFilter, keyword, exactPrSearch);
-  const visibleCards = filteredProblems.reduce((total, row) => total + row.totalVisible, 0);
   const cardParam = query.get("card");
   const activeEntry = cardParam ? findAclGraphCardById(cardParam, problems) : undefined;
   const activePrId = activeEntry?.card.kind === "pr" ? activeEntry.card.prId : undefined;
@@ -162,21 +210,22 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
     setKeyword("");
   }
 
-  return <div className="acl-analysis" data-testid="aclgraph-analysis">
+  return <div className="acl-analysis" data-testid={testId}>
+    {renderCaseIndex?.(jumpToProblem)}
     <header className="acl-analysis-overview">
-      <p className="acl-analysis-eyebrow">{eyebrow}</p>
-      <h2>{heading ?? "以真实工程与学术痛点为纲，剥离伪 Gap，逐一拆解论文与社区 PR"}</h2>
-      {introduction && <p className="acl-analysis-introduction">{introduction}</p>}
+      {copy.eyebrow !== "" && <p className="acl-analysis-eyebrow">{copy.eyebrow ?? eyebrow}</p>}
+      <h2>{copy.title ?? heading}</h2>
+      {copy.scope && <p>{copy.scope}</p>}
       <div className="acl-analysis-stats" aria-label="专题剖析统计">
-        <span><strong>{stats.problems}</strong>{introduction ? " 个核心问题" : " 大核心问题"}</span>
-        <span>{heading ? `${stats.papers} 篇论文` : stats.papers === stats.fulltextPapers ? `${stats.fulltextPapers} 篇全文论文` : `${stats.papers} 篇论文（全文 ${stats.fulltextPapers}）`}</span>
-        <span>{stats.prs} 条工程 PR <small>{repositorySummary ?? `Ascend ${stats.ascendPrs} · vLLM ${stats.upstreamPrs}`}</small></span>
+        <span><strong>{stats.problems}</strong> {labels.count}</span>
+        <span>{stats.papers === stats.fulltextPapers ? `${stats.fulltextPapers} 篇全文论文` : `${stats.papers} 篇论文（全文 ${stats.fulltextPapers}）`}</span>
+        <span>{stats.prs} 条工程 PR <small>{repositorySummary ?? <>vLLM Ascend {stats.ascendPrs} · vLLM {stats.upstreamPrs}{otherRepositories.map(([repository, count]) => <span key={repository}> · {formatRepositoryLabel(repository)} {count}</span>)}</>}</small></span>
         <span className="acl-analysis-tip">点击卡片查看完整剖析 <ArrowUpRight size={14} aria-hidden="true" /></span>
       </div>
     </header>
 
     {overviewDetail}
-    <nav className="acl-problem-jump" aria-label="核心问题导航">
+    <nav className="acl-problem-jump" aria-label={labels.navigation}>
       {problems.map(problem => <button key={problem.id} type="button" aria-current={activeProblemId === problem.id ? "location" : undefined} onClick={() => jumpToProblem(problem)}>
         <span>{formatProblemNumber(problem.index)}</span>{problem.shortTitle}
       </button>)}
@@ -197,8 +246,9 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
       </div>
     </div>
 
-    {problems.length === 0 ? <div className="acl-analysis-empty" role="status">专题剖析内容正在装载中，稍后将展示 6 大核心问题与 48 张精读卡片。</div>
-      : visibleCards === 0 ? <div className="acl-analysis-empty" role="status">
+    {kindFilter !== "pr" && keyword.trim() && renderPaperMatches?.(keyword)}
+    {problems.length === 0 ? <div className="acl-analysis-empty" role="status">{labels.empty}</div>
+      : filteredProblems.length === 0 ? <div className="acl-analysis-empty" role="status">
         <p>当前筛选条件下没有匹配的论文或 PR 卡片</p>
         <button type="button" onClick={resetFilters}>重置筛选</button>
       </div> : filteredProblems.map(({ problem, papers, prs }) => <section
@@ -209,7 +259,7 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
       >
         <header className="acl-problem-header">
           <div className="acl-problem-meta">
-            <strong className="acl-problem-number">问题 {formatProblemNumber(problem.index)}</strong>
+            <strong className="acl-problem-number">{renderCaseIndex ? "案例" : "问题"} {formatProblemNumber(problem.index)}</strong>
             <span className="acl-badge acl-tone-orange">{problem.priorityBadge}</span>
             <span className="acl-problem-count">{problem.papers.length} 篇论文 · {problem.prs.length} 条 PR</span>
           </div>
@@ -219,22 +269,27 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
         <div className="acl-gap-panel">
           <div className="acl-gap-grid">
             <div className="acl-gap-step acl-gap-background">
-              <span className="acl-gap-step-tag">01</span><h3>背景（痛点与场景）</h3><p>{problem.gap.background}</p>
+              {copy.showStepTags !== false && <span className="acl-gap-step-tag">01</span>}
+              <h3>{labels.background}</h3><p>{problem.gap.background}</p>
             </div>
             <div className="acl-gap-step acl-gap-limits">
-              <span className="acl-gap-step-tag">02</span><h3>现有工作局限</h3><p>{problem.gap.existingLimitations}</p>
+              {copy.showStepTags !== false && <span className="acl-gap-step-tag">02</span>}
+              <h3>{labels.progress}</h3><p>{problem.gap.existingLimitations}</p>
+              {renderProgressLinks?.(problem)}
             </div>
             <div className="acl-gap-step acl-gap-opportunity">
-              <span className="acl-gap-step-tag">03</span><h3>{evidenceHeading}</h3><p>{problem.gap.researchOpportunity}</p>
+              {copy.showStepTags !== false && <span className="acl-gap-step-tag">03</span>}
+              <h3>{labels.opportunity}</h3><p>{problem.gap.researchOpportunity}</p>
             </div>
           </div>
           {problem.gap.keyTakeaway && <div className="acl-gap-takeaway"><strong>关键判断</strong><p>{problem.gap.keyTakeaway}</p></div>}
+          {renderRelatedEvidence?.(problem)}
         </div>
 
-        {renderEvidence?.(problem)}
+        {renderProblemFooter?.(problem)}
         <div className="acl-cards-block">
           {papers.length > 0 && <div className="acl-card-group">
-            <h3 className="acl-card-group-title"><span className="acl-card-group-dot acl-paper-dot" />学术论文精读 · {papers.length} 篇</h3>
+            <h3 className="acl-card-group-title"><span className="acl-card-group-dot acl-paper-dot" />{copy.paperGroup ?? labels.papers} · {papers.length} 篇</h3>
             <div className="acl-card-grid">{papers.map(card => <SummaryCard key={card.id} card={card} onOpen={() => openCard(card)} />)}</div>
           </div>}
           {prs.length > 0 && <div className="acl-card-group">
@@ -246,9 +301,11 @@ export default function AclGraphAnalysis({ problems = ACLGRAPH_PROBLEMS, heading
 
     {activeEntry && <AclGraphCardModal
       entry={activeEntry}
+      groupLabel={renderCaseIndex ? "案例" : "问题"}
       report={report}
       problemCardTotal={activeEntry.problem.papers.length + activeEntry.problem.prs.length}
       globalCardTotal={stats.totalCards}
+      globalScopeLabel={globalScopeLabel}
       navScope={navScope}
       onNavScopeChange={setNavScope}
       previous={previous}

@@ -17,9 +17,13 @@ type Props = {
 export default function TopicDirectoryCard({
   title, description, path, status = "技术专题", summary, detail, repositories, repositorySegments, sections,
 }: Props) {
+  const vllmCount = repositories?.vllm ?? 0;
+  const ascendCount = repositories?.["vllm-ascend"] ?? 0;
+  const otherRepositories = Object.entries(repositories ?? {}).filter(([repository, count]) => !["vllm", "vllm-ascend"].includes(repository) && count > 0);
   const segments = repositorySegments ?? (repositories && [
-    { label: "vLLM", count: repositories.vllm ?? 0, className: "topic-directory-vllm" },
-    { label: "vLLM Ascend", count: repositories["vllm-ascend"] ?? 0, className: "topic-directory-ascend" },
+    { label: "vLLM", count: vllmCount, className: "topic-directory-vllm" },
+    { label: "vLLM Ascend", count: ascendCount, className: "topic-directory-ascend" },
+    ...otherRepositories.map(([label, count]) => ({ label, count, className: "topic-directory-other" })),
   ]);
   return (
     <li className="topic-directory-card">

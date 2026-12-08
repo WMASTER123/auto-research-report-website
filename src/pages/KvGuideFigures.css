@@ -1,5 +1,4 @@
-.kv-guide-nav { display: flex; flex-wrap: wrap; gap: .45rem; margin: .7rem 0 1.2rem; }
-.kv-guide-nav button, .kv-checkpoint-button {
+.kv-checkpoint-button {
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
   color: var(--ink-primary);
@@ -9,9 +8,7 @@
   padding: .45rem .8rem;
   cursor: pointer;
 }
-.kv-guide-nav button { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; }
-.kv-guide-nav svg { color: var(--brand-primary); }
-.kv-guide-nav button:hover, .kv-checkpoint-button:hover, .kv-checkpoint-button[aria-pressed=true] {
+.kv-checkpoint-button:hover, .kv-checkpoint-button[aria-pressed=true] {
   border-color: var(--brand-primary);
   background: var(--brand-soft);
 }
